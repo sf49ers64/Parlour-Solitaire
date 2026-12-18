@@ -43,7 +43,7 @@ New releases install over the old one and keep your settings.
 
 Parlour - Solitaire was made with the help of AI, and I'd rather say so plainly:
 
-- **Gemini** (Google AI Studio) generated the original app: the game engines, the interface, the mentors and the soundtrack.
+- **Gemini** (Google AI Studio) generated the original app's code: the six game engines, the interface and the mentors' dialogue.
 - **Claude** (Anthropic) reviewed the code, fixed the bugs listed under "What's new in 9.0", added tests and dead-game detection, and set up the automatic release workflow and this README.
 - **sf49ers64** came up with the idea, directed the work, tested the app on real devices and decides what ships.
 
