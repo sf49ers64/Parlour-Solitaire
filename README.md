@@ -39,6 +39,14 @@ Every game has its full rules built into the app.
 
 New releases install over the old one and keep your settings.
 
+## Built with AI
+
+Parlour - Solitaire was made with the help of AI, and I'd rather say so plainly:
+
+- **Gemini** (Google AI Studio) generated the original app: the game engines, the interface, the mentors and the soundtrack.
+- **Claude** (Anthropic) reviewed the code, fixed the bugs listed under "What's new in 9.0", added tests and dead-game detection, and set up the automatic release workflow and this README.
+- **sf49ers64** came up with the idea, directed the work, tested the app on real devices and decides what ships.
+
 ## Building from source
 
 Built with Kotlin and Jetpack Compose. You'll need JDK 21 and the Android SDK (platform 36.1).
