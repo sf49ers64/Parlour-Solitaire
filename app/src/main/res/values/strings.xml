@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Parlour - Solitaire</string>
+    <string name="launcher_icon_name">Solitaire</string>
+    <string name="parlor_subtitle">Classic Single-Player Card Games</string>
+    <string name="tab_parlor">Parlour</string>
+    <string name="tab_companions">Mentors</string>
+    <string name="tab_rules">Rulebook</string>
+    <string name="tab_settings">Table</string>
+    <string name="action_play_now">Deal Now</string>
+    <string name="action_new_match">New Deal</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_hint">Hint</string>
+    <string name="action_rules">Rules</string>
+    <string name="action_back">Back to Parlour</string>
+    <string name="action_rematch">Deal Again</string>
+    <string name="choose_game_heading">The Solitaire Cabinet</string>
+    <string name="choose_companion_heading">Parlour Mentors</string>
+    <string name="session_ledger">Evening Ledger</string>
+    <string name="wins_label">Cleared</string>
+    <string name="deals_label">Deals</string>
+    <string name="best_label">Best Score</string>
+    <string name="table_customization">Card Table Finishes</string>
+    <string name="cd_hero_banner">Vintage wooden parlour card table with fanned playing cards and brass oil lamp</string>
+    <string name="cd_companion_portrait">Parlour mentor portrait</string>
+    <string name="cd_back_button">Return to card parlour</string>
+    <string name="cd_rules_button">Open card game rulebook</string>
+    <string name="cd_undo_button">Undo last move</string>
+    <string name="cd_hint_button">Ask your mentor for a hint</string>
+    <string name="cd_restart_button">Shuffle and deal a fresh hand</string>
+    <string name="cd_sound_toggle">Toggle card table haptics</string>
+</resources>

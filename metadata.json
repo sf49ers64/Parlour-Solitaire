@@ -1,0 +1,8 @@
+{
+  "name": "Parlour - Solitaire",
+  "description": "A classic solitaire card game compilation inspired by vintage Hoyle PC game packs, featuring Klondike, FreeCell, Pyramid, TriPeaks, Yukon, and Aces Up with hints and support from witty illustrated parlour mentors.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
