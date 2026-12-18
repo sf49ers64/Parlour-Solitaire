@@ -4,7 +4,7 @@ A classic solitaire collection for Android, inspired by vintage Hoyle PC game pa
 
 ## Download
 
-Get the latest APK from the [Releases](../../releases) page.
+Get the latest APK from the [`apk`](apk) folder: [Parlour-Solitaire-v9.0.apk](apk/Parlour-Solitaire-v9.0.apk).
 
 ## Building
 
