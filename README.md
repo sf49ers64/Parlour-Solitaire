@@ -1,17 +1,74 @@
 # Parlour - Solitaire
 
-A classic solitaire collection for Android, inspired by vintage Hoyle PC game packs: Klondike (Draw 1 / Draw 3), FreeCell, Yukon, Pyramid, TriPeaks and Aces Up, with hints and illustrated parlour mentors.
+A classic solitaire collection for Android, inspired by the vintage Hoyle card-game packs on old PCs. Six games, one cosy parlour: green baize, brass lamps, a little chamber music, and a mentor at your elbow when you're stuck.
 
-## Download
+[**⬇ Download the latest APK**](https://github.com/sf49ers64/Parlour-Solitaire/releases/latest)
 
-Get the latest APK from the [`apk`](apk) folder: [Parlour-Solitaire-v9.0.apk](apk/Parlour-Solitaire-v9.0.apk).
+Requires Android 7.0 or later.
 
-## Building
+---
 
-Built with Kotlin and Jetpack Compose (min SDK 24, target SDK 36).
+## The games
+
+| Game | Style | Goal |
+|------|-------|------|
+| **Klondike** | 7-column classic patience | Stack alternating colours, uncover hidden cards and build each suit from Ace to King. Play Draw 1 or Draw 3. |
+| **FreeCell** | Open-deck strategy | All 52 cards are face-up. Use four free cells to untangle the columns and move everything home. |
+| **Yukon** | No-stock group moves | Lift any face-up card together with everything on top of it. There's no stock to fall back on. |
+| **Pyramid** | Pairs that add up to 13 | Clear Kings on their own and match uncovered pairs summing to 13 until the pyramid is gone. |
+| **TriPeaks** | High-streak cascade | Play cards one rank up or down from the waste to clear all three peaks. Longer streaks score more. |
+| **Aces Up** | 4-pile discard patience | Discard lower cards of a matching suit until only the four Aces remain. |
+
+Every game has its full rules built into the app.
+
+## Features
+
+- **Tap to play.** Tap a card to pick it up, then tap where it should go. Many cards move with a single tap when there's an obvious home for them.
+- **Hints and undo.** Ask for a hint at any time, and undo as far back as you like.
+- **Auto-complete.** Once a game is won in all but name, finish it with one tap.
+- **Knows when a deal is dead.** If no moves can still help, the game says so instead of letting you cycle the deck forever.
+- **Parlour mentors.** Capt. Redbeard, Lady Evelyn or Prof. Barnaby cheer you on, react to your play and deliver the hints.
+- **Original soundtrack.** Seven pieces, from the Grand Parlour Overture to Brass Lamp Swing. Shuffle them or pin a favourite.
+- **Make it yours.** Four table finishes (Emerald Baize, Crimson Velvet, Admiralty Navy, Walnut Study), a four-colour deck option, Evening Parlour lighting, haptics, and separate music and sound-effect controls.
+- **No ads, no account, no internet needed.**
+
+## Installing
+
+1. Download `Parlour-Solitaire-vX.Y.apk` from the [latest release](https://github.com/sf49ers64/Parlour-Solitaire/releases/latest).
+2. Open it on your device. If Android asks, allow your browser or file manager to install unknown apps.
+
+New releases install over the old one and keep your settings.
+
+## Building from source
+
+Built with Kotlin and Jetpack Compose. You'll need JDK 21 and the Android SDK (platform 36.1).
 
 ```sh
 ./gradlew assembleDebug
 ```
 
-The debug build is signed with `debug.keystore` in the project root, which isn't stored in this repository; put your own there (or create one with `keytool`) before building.
+The APK lands in `app/build/outputs/apk/debug/`.
+
+The debug build is signed with `debug.keystore` in the project root, which isn't kept in this repository. Put your own there before building (Android Studio can create one, or use `keytool`).
+
+## Publishing a release
+
+Releases are built and published automatically by GitHub Actions:
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Push to `main`.
+
+About five minutes later, a release called `v<versionName>` appears with the signed APK attached. Pushes that don't change the version are skipped. You can also start a build from the **Actions** tab with **Run workflow**.
+
+The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
+
+## What's new in 9.0
+
+- Switching between Draw 1 and Draw 3 mid-game now re-deals with the mode you picked.
+- Hints can no longer undo a move you made while the hint was being worked out.
+- FreeCell hints no longer go round in circles, and shuffling cards in and out of free cells no longer inflates your score.
+- Klondike, FreeCell and Yukon now tell you when a deal can't be won.
+- Aces Up: one tap moves a card to the only open pile, and you can tap an open pile first to move any card into it.
+- Sound effects stay snappy under rapid taps, and music picks up where it left off when you come back to the app.
+- The app asks before you leave or re-deal a game in progress.
+- The app drawer shows a clean "Solitaire".
