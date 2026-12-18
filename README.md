@@ -24,7 +24,7 @@ Every game has its full rules built into the app.
 ## Features
 
 - **Tap to play.** Tap a card to pick it up, then tap where it should go. Many cards move with a single tap when there's an obvious home for them.
-- **Hints and undo.** Ask for a hint at any time, and undo as far back as you like.
+- **Hints and undo.** Ask for a hint at any time, and undo up to your last 50 moves.
 - **Auto-complete.** Once a game is won in all but name, finish it with one tap.
 - **Knows when a deal is dead.** If no moves can still help, the game says so instead of letting you cycle the deck forever.
 - **Parlour mentors.** Capt. Redbeard, Lady Evelyn or Prof. Barnaby cheer you on, react to your play and deliver the hints.
