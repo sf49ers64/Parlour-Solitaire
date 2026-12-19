@@ -57,7 +57,8 @@ fun FeltTableFrame(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 600.dp)
-            .then(heightMod),
+            .then(heightMod)
+            .cardTableOrigin(),
         shape = RoundedCornerShape(24.dp),
         color = finish.frameOuter,
         border = BorderStroke(2.dp, finish.brassTrim.copy(alpha = 0.72f)),
@@ -123,6 +124,7 @@ fun PlayingCardView(
     dimWhenUnplayable: Boolean = true,
     badgeColor: Color? = null,
     badgeText: String? = null,
+    animateMoves: Boolean = true, // false for decorative copies, e.g. the card left showing under a new one
     onClick: (() -> Unit)? = null
 ) {
     val inkColor = suitInkColor(card.suit, fourColorDeck)
@@ -149,6 +151,7 @@ fun PlayingCardView(
 
     Box(
         modifier = modifier
+            .cardMotion(if (animateMoves) card.id else null, faceUp = true)
             .offset(y = lift)
             .size(width = width, height = height)
             .shadow(elevation = if (isSelected || isHinted) 8.dp else 3.dp, shape = RoundedCornerShape(cornerRadius))
@@ -323,11 +326,13 @@ fun CardBackView(
     width: Dp = 56.dp,
     height: Dp = 80.dp,
     isHinted: Boolean = false,
+    motionId: String? = null, // the hidden card's id, so it can be dealt and later flip over
     onClick: (() -> Unit)? = null
 ) {
     val cornerRadius = (width.value * 0.14f).dp.coerceIn(6.dp, 11.dp)
     Box(
         modifier = modifier
+            .cardMotion(motionId, faceUp = false)
             .size(width = width, height = height)
             .shadow(elevation = if (isHinted) 8.dp else 3.dp, shape = RoundedCornerShape(cornerRadius))
             .clip(RoundedCornerShape(cornerRadius))
@@ -438,6 +443,7 @@ fun CardDeckPile(
     isHinted: Boolean = false,
     enabled: Boolean = true,
     tag: String = "deck_pile",
+    stockIds: List<String> = emptyList(), // cards in this deck, so they come out of it when drawn
     onClick: (() -> Unit)? = null
 ) {
     Column(
@@ -447,6 +453,7 @@ fun CardDeckPile(
         Box(
             modifier = Modifier
                 .size(width = width + 4.dp, height = height + 6.dp)
+                .cardStockOrigin(stockIds)
                 .testTag(tag),
             contentAlignment = Alignment.Center
         ) {

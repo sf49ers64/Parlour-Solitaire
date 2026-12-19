@@ -13,6 +13,10 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -168,6 +172,7 @@ fun TriPeaksTableView(
                             CardBackView(
                                 width = cardW,
                                 height = cardH,
+                                motionId = card.id,
                                 modifier = Modifier.offset(x = xPos, y = yPos)
                             )
                         }
@@ -196,6 +201,7 @@ fun TriPeaksTableView(
                             isHinted = state.hintStock,
                             enabled = state.stock.isNotEmpty(),
                             tag = "tripeaks_stock",
+                            stockIds = state.stock.map { it.id },
                             onClick = onTapStock
                         )
 
@@ -209,14 +215,32 @@ fun TriPeaksTableView(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 AdjacentRankBadge(label = "← $prevRankLabel")
-                                PlayingCardView(
-                                    card = state.activeCard,
-                                    fourColorDeck = fourColorDeck,
-                                    width = trayW,
-                                    height = trayH,
-                                    isSelected = false,
-                                    isHighlighted = true
-                                )
+                                // Keep the previous Active Card showing underneath while the new one flies in
+                                var shownActive by remember { mutableStateOf(state.activeCard) }
+                                var previousActive by remember { mutableStateOf<PlayingCard?>(null) }
+                                if (shownActive != state.activeCard) {
+                                    previousActive = shownActive
+                                    shownActive = state.activeCard
+                                }
+                                Box {
+                                    previousActive?.takeIf { it != state.activeCard }?.let { under ->
+                                        PlayingCardView(
+                                            card = under,
+                                            fourColorDeck = fourColorDeck,
+                                            width = trayW,
+                                            height = trayH,
+                                            animateMoves = false
+                                        )
+                                    }
+                                    PlayingCardView(
+                                        card = state.activeCard,
+                                        fourColorDeck = fourColorDeck,
+                                        width = trayW,
+                                        height = trayH,
+                                        isSelected = false,
+                                        isHighlighted = true
+                                    )
+                                }
                                 AdjacentRankBadge(label = "$nextRankLabel →")
                             }
                             Text(
@@ -383,10 +407,11 @@ fun YukonTableView(
             ) {
                 // Top Row: Yukon Free-Lift Badge (left) + 4 Foundations (right)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().cardLayer("yukon_top"),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CardLayer("yukon_top") {
                     Surface(
                         color = ParlorEspresso.copy(alpha = 0.72f),
                         shape = RoundedCornerShape(14.dp),
@@ -425,6 +450,16 @@ fun YukonTableView(
                                         onClick = { onTapFoundation(fIdx) }
                                     )
                                 } else {
+                                    // The card beneath shows while a new top card flies in
+                                    pile.getOrNull(pile.lastIndex - 1)?.let { under ->
+                                        PlayingCardView(
+                                            card = under,
+                                            fourColorDeck = fourColorDeck,
+                                            width = cardW,
+                                            height = cardH,
+                                            dimWhenUnplayable = false
+                                        )
+                                    }
                                     PlayingCardView(
                                         card = top,
                                         fourColorDeck = fourColorDeck,
@@ -436,6 +471,7 @@ fun YukonTableView(
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -456,17 +492,18 @@ fun YukonTableView(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = tableauZoneHeight)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ParlorEspresso.copy(alpha = 0.16f))
+                                .background(ParlorEspresso.copy(alpha = 0.16f), RoundedCornerShape(10.dp)) // no clip: cards fly in from outside the lane
                                 .border(
                                     width = 0.8.dp,
                                     color = if (isTargetHint) HintGlow.copy(alpha = 0.55f) else BrassGold.copy(alpha = 0.12f),
                                     shape = RoundedCornerShape(10.dp)
                                 )
                                 .padding(top = 2.dp, bottom = 4.dp)
+                                .cardLayer("yukon_col_$colIdx")
                                 .testTag("yukon_col_$colIdx"),
                             contentAlignment = Alignment.TopCenter
                         ) {
+                            CardLayer("yukon_col_$colIdx") {
                             if (column.isEmpty()) {
                                 EmptyCardSlot(
                                     width = cardW,
@@ -511,11 +548,13 @@ fun YukonTableView(
                                             CardBackView(
                                                 width = cardW,
                                                 height = cardH,
+                                                motionId = tc.card.id,
                                                 modifier = Modifier.offset(y = offsets[idx])
                                             )
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -707,8 +746,7 @@ fun AcesUpTableView(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = tableauZoneHeight)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ParlorEspresso.copy(alpha = 0.18f))
+                                .background(ParlorEspresso.copy(alpha = 0.18f), RoundedCornerShape(14.dp)) // no clip: cards fly in from outside the lane
                                 .border(
                                     width = 1.dp,
                                     color = when {
@@ -719,10 +757,12 @@ fun AcesUpTableView(
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .cardLayer("aces_up_pile_$pileIdx")
                                 .testTag("aces_up_pile_$pileIdx"),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            CardLayer("aces_up_pile_$pileIdx") {
                             Text(
                                 text = if (pile.isEmpty()) "Open Lane" else "Pile ${pileIdx + 1} · ${pile.size}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -779,6 +819,7 @@ fun AcesUpTableView(
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -804,6 +845,7 @@ fun AcesUpTableView(
                             isHinted = state.hintStock,
                             enabled = state.stock.size >= 4,
                             tag = "aces_up_stock",
+                            stockIds = state.stock.map { it.id },
                             onClick = onDealFour
                         )
 

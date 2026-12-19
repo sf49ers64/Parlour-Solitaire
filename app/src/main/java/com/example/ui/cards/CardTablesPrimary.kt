@@ -81,10 +81,11 @@ fun KlondikeTableView(
             ) {
                 // Top Row: Stock + Waste (left) | 4 Suit Foundations (right)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().cardLayer("klondike_top"),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
+                    CardLayer("klondike_top") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.Top
@@ -97,6 +98,7 @@ fun KlondikeTableView(
                             emptyText = if (state.waste.isNotEmpty()) "↺" else "—",
                             isHinted = state.hintStock,
                             tag = "klondike_stock",
+                            stockIds = state.stock.map { it.id },
                             onClick = onTapStock
                         )
 
@@ -117,6 +119,18 @@ fun KlondikeTableView(
                                 if (visibleWaste.isEmpty()) {
                                     EmptyCardSlot(width = cardW, height = cardH, label = "")
                                 } else {
+                                    // Draw 1: the card beneath shows while a new one is drawn onto it
+                                    if (state.drawMode.count == 1) {
+                                        state.waste.getOrNull(state.waste.lastIndex - 1)?.let { under ->
+                                            PlayingCardView(
+                                                card = under,
+                                                fourColorDeck = fourColorDeck,
+                                                width = cardW,
+                                                height = cardH,
+                                                dimWhenUnplayable = false
+                                            )
+                                        }
+                                    }
                                     visibleWaste.forEachIndexed { idx, card ->
                                         val isTop = idx == visibleWaste.lastIndex
                                         PlayingCardView(
@@ -167,6 +181,16 @@ fun KlondikeTableView(
                                             onClick = { onTapFoundation(fIdx) }
                                         )
                                     } else {
+                                        // The card beneath shows while a new top card flies in
+                                        pile.getOrNull(pile.lastIndex - 1)?.let { under ->
+                                            PlayingCardView(
+                                                card = under,
+                                                fourColorDeck = fourColorDeck,
+                                                width = cardW,
+                                                height = cardH,
+                                                dimWhenUnplayable = false
+                                            )
+                                        }
                                         PlayingCardView(
                                             card = top,
                                             fourColorDeck = fourColorDeck,
@@ -185,6 +209,7 @@ fun KlondikeTableView(
                                 )
                             }
                         }
+                    }
                     }
                 }
 
@@ -205,17 +230,18 @@ fun KlondikeTableView(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = tableauZoneHeight)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ParlorEspresso.copy(alpha = 0.16f))
+                                .background(ParlorEspresso.copy(alpha = 0.16f), RoundedCornerShape(10.dp)) // no clip: cards fly in from outside the lane
                                 .border(
                                     width = 0.8.dp,
                                     color = if (isTargetHint) HintGlow.copy(alpha = 0.55f) else BrassGold.copy(alpha = 0.12f),
                                     shape = RoundedCornerShape(10.dp)
                                 )
                                 .padding(top = 2.dp, bottom = 4.dp)
+                                .cardLayer("klondike_col_$colIdx")
                                 .testTag("klondike_col_$colIdx"),
                             contentAlignment = Alignment.TopCenter
                         ) {
+                            CardLayer("klondike_col_$colIdx") {
                             if (column.isEmpty()) {
                                 EmptyCardSlot(
                                     width = cardW,
@@ -261,11 +287,13 @@ fun KlondikeTableView(
                                             CardBackView(
                                                 width = cardW,
                                                 height = cardH,
+                                                motionId = tc.card.id,
                                                 modifier = Modifier.offset(y = offsets[idx])
                                             )
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -354,10 +382,11 @@ fun FreeCellTableView(
             ) {
                 // Top Row: 4 Free Cells (left) + 4 Foundations (right)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().cardLayer("freecell_top"),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CardLayer("freecell_top") {
                     // 4 Free Cells
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(horizontalArrangement = Arrangement.spacedBy(colGap)) {
@@ -411,6 +440,16 @@ fun FreeCellTableView(
                                             onClick = { onTapFoundation(fIdx) }
                                         )
                                     } else {
+                                        // The card beneath shows while a new top card flies in
+                                        pile.getOrNull(pile.lastIndex - 1)?.let { under ->
+                                            PlayingCardView(
+                                                card = under,
+                                                fourColorDeck = fourColorDeck,
+                                                width = cardW,
+                                                height = cardH,
+                                                dimWhenUnplayable = false
+                                            )
+                                        }
                                         PlayingCardView(
                                             card = top,
                                             fourColorDeck = fourColorDeck,
@@ -429,6 +468,7 @@ fun FreeCellTableView(
                             style = MaterialTheme.typography.labelSmall,
                             color = BrassGoldBright
                         )
+                    }
                     }
                 }
 
@@ -450,17 +490,18 @@ fun FreeCellTableView(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = tableauZoneHeight)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(ParlorEspresso.copy(alpha = laneAlpha))
+                                .background(ParlorEspresso.copy(alpha = laneAlpha), RoundedCornerShape(8.dp)) // no clip: cards fly in from outside the lane
                                 .border(
                                     width = 0.7.dp,
                                     color = if (isTargetHint) HintGlow.copy(alpha = 0.55f) else BrassGold.copy(alpha = 0.11f),
                                     shape = RoundedCornerShape(8.dp)
                                 )
                                 .padding(top = 2.dp, bottom = 4.dp)
+                                .cardLayer("freecell_col_$colIdx")
                                 .testTag("freecell_col_$colIdx"),
                             contentAlignment = Alignment.TopCenter
                         ) {
+                            CardLayer("freecell_col_$colIdx") {
                             if (column.isEmpty()) {
                                 EmptyCardSlot(
                                     width = cardW,
@@ -493,6 +534,7 @@ fun FreeCellTableView(
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -744,6 +786,7 @@ fun PyramidTableView(
                             isHinted = state.hintStock,
                             enabled = state.stock.isNotEmpty() || (state.waste.isNotEmpty() && state.recyclesLeft > 0),
                             tag = "pyramid_stock",
+                            stockIds = state.stock.map { it.id },
                             onClick = onTapStock
                         )
 
@@ -760,6 +803,16 @@ fun PyramidTableView(
                                 if (wasteTop == null) {
                                     EmptyCardSlot(width = trayW, height = trayH, label = "Waste")
                                 } else {
+                                    // The card beneath shows while a new one is drawn onto it
+                                    state.waste.getOrNull(state.waste.lastIndex - 1)?.let { under ->
+                                        PlayingCardView(
+                                            card = under,
+                                            fourColorDeck = fourColorDeck,
+                                            width = trayW,
+                                            height = trayH,
+                                            dimWhenUnplayable = false
+                                        )
+                                    }
                                     PlayingCardView(
                                         card = wasteTop,
                                         fourColorDeck = fourColorDeck,

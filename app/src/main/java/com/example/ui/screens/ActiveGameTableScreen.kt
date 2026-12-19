@@ -20,7 +20,10 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -288,7 +291,17 @@ fun ActiveGameTableScreen(
                         )
                     }
 
+                    // Cards glide between piles; a new deal flies out of the deck
+                    val cardMotion = rememberCardMotionController()
+                    var dealtSerial by rememberSaveable { mutableIntStateOf(-1) }
+                    if (dealtSerial != uiState.dealSerial) {
+                        // Only animate a genuinely fresh deal (not a game reopened after rotation)
+                        if (activeTable.moves == 0) cardMotion.beginDeal(dealOrderFor(activeTable))
+                        dealtSerial = uiState.dealSerial
+                    }
+
                     // Interactive Single-Player Card Tabletop — tailored per game to fill remaining height
+                    CompositionLocalProvider(LocalCardMotion provides cardMotion) {
                     when (activeTable) {
                         is ActiveTableState.Klondike -> KlondikeTableView(
                             state = activeTable.data,
@@ -384,6 +397,7 @@ fun ActiveGameTableScreen(
                                 viewModel.onAcesUpDealFour()
                             }
                         )
+                    }
                     }
 
                     // Status ribbon
@@ -880,4 +894,30 @@ private fun QuickTableSetupSheet(
         }
         Spacer(Modifier.height(6.dp))
     }
+}
+
+
+/** The order cards land on the table when a game is dealt (row by row, as a dealer would). */
+private fun dealOrderFor(table: ActiveTableState): List<String> = when (table) {
+    is ActiveTableState.Klondike -> buildList {
+        val tab = table.data.tableau
+        for (row in 0 until (tab.maxOfOrNull { it.size } ?: 0)) {
+            for (col in tab.indices) tab[col].getOrNull(row)?.let { add(it.card.id) }
+        }
+    }
+    is ActiveTableState.FreeCell -> buildList {
+        val tab = table.data.tableau
+        for (row in 0 until (tab.maxOfOrNull { it.size } ?: 0)) {
+            for (col in tab.indices) tab[col].getOrNull(row)?.let { add(it.id) }
+        }
+    }
+    is ActiveTableState.Yukon -> buildList {
+        val tab = table.data.tableau
+        for (row in 0 until (tab.maxOfOrNull { it.size } ?: 0)) {
+            for (col in tab.indices) tab[col].getOrNull(row)?.let { add(it.card.id) }
+        }
+    }
+    is ActiveTableState.Pyramid -> table.data.pyramid.mapNotNull { it?.id } + table.data.waste.map { it.id }
+    is ActiveTableState.TriPeaks -> table.data.slots.mapNotNull { it.card?.id } + table.data.activeCard.id
+    is ActiveTableState.AcesUp -> table.data.piles.flatten().map { it.id }
 }

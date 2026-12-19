@@ -98,6 +98,8 @@ data class ParlorUiState(
     val showQuickSetupSheet: Boolean = false,
     val sessionTallies: Map<CardGameType, SessionTally> = emptyMap(),
     val winRecordedForDeal: Boolean = false,
+    /** Goes up by one for every new deal, so the table knows to play the dealing animation. */
+    val dealSerial: Int = 0,
     val nowPlayingTrack: ParlorMusicTrack = ParlorMusicTrack.GRAND_OVERTURE
 ) {
     val totalTally: SessionTally
@@ -269,7 +271,8 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
                 showRulebookSheet = false,
                 showQuickSetupSheet = false,
                 sessionTallies = updatedTallies,
-                winRecordedForDeal = false
+                winRecordedForDeal = false,
+                dealSerial = state.dealSerial + 1
             )
         }
     }
