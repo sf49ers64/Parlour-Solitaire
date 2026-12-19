@@ -259,16 +259,10 @@ fun Modifier.cardMotion(id: String?, faceUp: Boolean): Modifier = composed {
                     }
                     faceUp && motion.wasFaceDown -> motion.startFlip(scope)
                 }
-            } else if (previousRest != target && controller.ready) {
-                // Same card, same pile, new spot (e.g. a pile re-spacing): slide over
-                motion.start(
-                    scope = scope,
-                    from = previousRest + motion.currentOffset() - target,
-                    delayMs = 0,
-                    durationMs = CardMotionController.MOVE_MS,
-                    flip = false
-                )
             }
+            // Same card staying in the same pile but drawn somewhere slightly different (the table
+            // resized, a pile re-spaced): just show it there. Sliding every card at once looks like a glitch.
+
             controller.lastPositions[id] = target
         }
         .onGloballyPositioned { coords ->
@@ -356,17 +350,20 @@ private class CardMotionState(
                     this@CardMotionState.from = fromLater()
                     hidden = false
                 }
-                if (flip) {
-                    launch {
-                        // Turn over during the second half of the flight
-                        delay((durationMs * 0.35f).toLong())
-                        animate(180f, 0f, animationSpec = tween(CardMotionController.FLIP_MS, easing = FastOutSlowInEasing)) { v, _ ->
-                            flipAngle = v
+                // Slide and turn over together; the card has landed once both are done
+                kotlinx.coroutines.coroutineScope {
+                    if (flip) {
+                        launch {
+                            // Turn over during the second half of the flight
+                            delay((durationMs * 0.35f).toLong())
+                            animate(180f, 0f, animationSpec = tween(CardMotionController.FLIP_MS, easing = FastOutSlowInEasing)) { v, _ ->
+                                flipAngle = v
+                            }
                         }
                     }
-                }
-                animate(0f, 1f, animationSpec = tween(durationMs, easing = FastOutSlowInEasing)) { v, _ ->
-                    progress = v
+                    animate(0f, 1f, animationSpec = tween(durationMs, easing = FastOutSlowInEasing)) { v, _ ->
+                        progress = v
+                    }
                 }
             } finally {
                 // Only the newest animation tidies up; a replaced one leaves the new flight alone

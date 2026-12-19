@@ -52,7 +52,37 @@ object FreeCellEngine {
             foundations = List(4) { emptyList() },
             tableau = columns.map { it.toList() },
             statusNote = "Tap a card or valid run to move. Tap twice to send to a Foundation or Cell."
-        )
+        ).autoPlayAces(award = false)
+    }
+
+    /**
+     * Sends every Ace that's free to move (on top of a column or in a Free Cell) straight to an
+     * empty Foundation. There's never a reason to keep an Ace back, so FreeCell does it for you.
+     */
+    internal fun FreeCellState.autoPlayAces(award: Boolean = true): FreeCellState {
+        var st = this
+        val sent = mutableListOf<PlayingCard>()
+        while (true) {
+            val cellIdx = st.freeCells.indexOfFirst { it?.rank == Rank.ACE }
+            val colIdx = st.tableau.indexOfFirst { it.lastOrNull()?.rank == Rank.ACE }
+            val ace = when {
+                cellIdx >= 0 -> st.freeCells[cellIdx]!!
+                colIdx >= 0 -> st.tableau[colIdx].last()
+                else -> break
+            }
+            val slot = findFoundationSlot(st.foundations, ace) ?: break
+            st = st.copy(
+                freeCells = if (cellIdx >= 0) st.freeCells.toMutableList().also { it[cellIdx] = null } else st.freeCells,
+                tableau = if (cellIdx < 0) st.tableau.toMutableList().also { it[colIdx] = it[colIdx].dropLast(1) } else st.tableau,
+                foundations = st.foundations.toMutableList().also { it[slot] = it[slot] + ace },
+                score = st.score + if (award) 15 else 0
+            )
+            sent += ace
+        }
+        if (sent.isEmpty()) return this
+        val note = if (sent.size == 1) "${sent[0].shortLabel} went home automatically."
+        else "${sent.joinToString(" & ") { it.shortLabel }} went home automatically."
+        return st.copy(statusNote = if (award) "${st.statusNote} $note" else st.statusNote)
     }
 
     fun isValidAlternatingRun(cards: List<PlayingCard>): Boolean {
@@ -375,7 +405,7 @@ object FreeCellEngine {
             moves = clean.moves + 1,
             score = if (sel is FreeCellSelection.Tableau) (clean.score - 5).coerceAtLeast(0) else clean.score,
             statusNote = "Parked ${card.shortLabel} in Free Cell ${cellIndex + 1}."
-        ).evaluateStuck()
+        ).autoPlayAces().evaluateStuck()
         return FreeCellStep(next, moved = true)
     }
 
@@ -415,7 +445,7 @@ object FreeCellEngine {
             score = clean.score + 15,
             outcome = if (won) GameOutcome.WON else GameOutcome.ONGOING,
             statusNote = if (won) "Flawless FreeCell victory!" else "Built ${card.shortLabel} onto Foundation."
-        ).evaluateStuck()
+        ).autoPlayAces().evaluateStuck()
         return FreeCellStep(next, moved = true, sentToFoundation = true)
     }
 
@@ -469,7 +499,7 @@ object FreeCellEngine {
             moves = clean.moves + 1,
             score = if (sel is FreeCellSelection.Cell) clean.score + 5 else clean.score,
             statusNote = if (moving.size > 1) "Supermoved ${moving.size} cards starting with ${lead.shortLabel}." else "Placed ${lead.shortLabel} on Column ${dstCol + 1}."
-        ).evaluateStuck()
+        ).autoPlayAces().evaluateStuck()
         return FreeCellStep(next, moved = true)
     }
 

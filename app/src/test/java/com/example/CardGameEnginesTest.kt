@@ -251,4 +251,49 @@ class CardGameEnginesTest {
         assertTrue(moved.movedToEmpty)
         assertEquals(listOf(PlayingCard(Suit.HEARTS, Rank.FIVE)), moved.state.piles[2])
     }
+
+    @Test
+    fun freeCellSendsFreeAcesHomeAutomatically() {
+        repeat(30) { seed ->
+            val s = FreeCellEngine.initialState(Random(seed))
+            assertTrue(s.freeCells.none { it?.rank == Rank.ACE })
+            assertTrue(s.tableau.none { it.lastOrNull()?.rank == Rank.ACE })
+            assertEquals(52, s.freeCells.count { it != null } + s.foundations.sumOf { it.size } + s.tableau.sumOf { it.size })
+        }
+    }
+
+    @Test
+    fun klondikeFollowingHintsNeverGoesRoundInCircles() {
+        for (seed in 0 until 25) {
+            var k = KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(seed))
+            val seen = HashSet<Any>()
+            for (step in 0 until 1500) {
+                if (k.outcome != GameOutcome.ONGOING) break
+                assertTrue(
+                    "seed $seed repeated a position",
+                    seen.add(listOf(k.stock, k.waste, k.foundations, k.tableau, k.foundationHighWater))
+                )
+                val (h, msg) = KlondikeEngine.computeHint(k)
+                if (h.outcome == GameOutcome.STUCK || msg.startsWith("I can't see")) break
+                if (h.hintStock) {
+                    k = KlondikeEngine.tapStock(k).state
+                    continue
+                }
+                val id = h.hintCardIds.first()
+                var st = when {
+                    k.waste.lastOrNull()?.id == id -> KlondikeEngine.tapWaste(k).state
+                    k.foundations.any { it.lastOrNull()?.id == id } ->
+                        KlondikeEngine.tapFoundation(k, k.foundations.indexOfFirst { it.lastOrNull()?.id == id }).state
+                    else -> {
+                        val col = k.tableau.indexOfFirst { c -> c.any { it.card.id == id } }
+                        KlondikeEngine.tapTableauColumn(k, col, k.tableau[col].indexOfFirst { it.card.id == id }).state
+                    }
+                }
+                st = if (h.hintTargetFoundation != null) KlondikeEngine.tapFoundation(st, h.hintTargetFoundation!!).state
+                else KlondikeEngine.tapTableauColumn(st, h.hintTargetCol!!).state
+                assertTrue("seed $seed: hint couldn't be played: $msg", st.moves > k.moves)
+                k = st
+            }
+        }
+    }
 }

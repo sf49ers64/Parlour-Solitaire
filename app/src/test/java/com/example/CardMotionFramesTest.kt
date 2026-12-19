@@ -203,4 +203,14 @@ class CardMotionFramesTest {
             st = KlondikeEngine.tapFoundation(selected, 0).state
         }
     }
+
+    @Test
+    fun pyramidDealThenTap() {
+        var st by mutableStateOf(com.example.engine.PyramidEngine.initialState(Random(4)))
+        dealFrames("pyramid", st.pyramid.mapNotNull { it?.id } + st.waste.map { it.id }, {
+            com.example.ui.cards.PyramidTableView(st, false, 760.dp, {}, {}, {})
+        }) {
+            st = com.example.engine.PyramidEngine.tapStock(st).state
+        }
+    }
 }

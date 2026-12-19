@@ -24,7 +24,12 @@ data class KlondikeState(
     val hintCardIds: Set<String> = emptySet(),
     val hintStock: Boolean = false,
     val hintTargetCol: Int? = null,
-    val hintTargetFoundation: Int? = null
+    val hintTargetFoundation: Int? = null,
+    /**
+     * The most cards this deal has ever had on the Foundations. Bringing a card back down and then
+     * up again doesn't beat it, so hints can't go round in circles doing that.
+     */
+    val foundationHighWater: Int = 0
 ) {
     val foundationCount: Int get() = foundations.sumOf { it.size }
     val canAutoComplete: Boolean
@@ -232,10 +237,16 @@ object KlondikeEngine {
             }
         }
         val clean = state.clearHintAndSelection()
+        // A card going home only counts as progress if it beats the best this deal has done;
+        // otherwise it may just undo a card we brought down on purpose (and the hints would loop)
+        val homeIsProgress = clean.foundationCount + 1 > clean.foundationHighWater
 
         // 1. Foundation move from tableau top
         for (c in 0..6) {
-            val top = clean.tableau[c].lastOrNull() ?: continue
+            val col = clean.tableau[c]
+            val top = col.lastOrNull() ?: continue
+            val revealsHidden = col.size >= 2 && !col[col.lastIndex - 1].faceUp
+            if (!homeIsProgress && !revealsHidden) continue
             val fIdx = findFoundationSlot(clean.foundations, top.card)
             if (fIdx != null) {
                 return clean.copy(
@@ -291,29 +302,14 @@ object KlondikeEngine {
             }
         }
 
-        // 4. Move waste top card onto tableau
-        clean.waste.lastOrNull()?.let { wCard ->
-            for (dstCol in 0..6) {
-                val dst = clean.tableau[dstCol]
-                val legal = if (dst.isEmpty()) wCard.rank == Rank.KING
-                else wCard.canStackBelowDescendingAlternating(dst.last().card)
-                if (legal) {
-                    val destDesc = if (dst.isEmpty()) "empty Column ${dstCol + 1}" else "${dst.last().card.shortLabel} in Column ${dstCol + 1}"
-                    return clean.copy(
-                        hintCardIds = setOf(wCard.id),
-                        hintTargetCol = dstCol
-                    ) to "Play ${wCard.shortLabel} from Waste onto $destDesc."
-                }
-            }
-        }
-
-        // 5. Partial split move if it exposes a foundation-ready card right beneath it
+        // 4. Partial split move if it exposes a foundation-ready card right beneath it
         for (srcCol in 0..6) {
             val col = clean.tableau[srcCol]
             for (idx in col.indices) {
                 if (!col[idx].faceUp || idx == 0) continue
                 val below = col[idx - 1]
                 if (!below.faceUp) continue
+                if (!homeIsProgress) continue
                 if (findFoundationSlot(clean.foundations, below.card) == null) continue
                 val leadCard = col[idx].card
                 for (dstCol in 0..6) {
@@ -331,16 +327,21 @@ object KlondikeEngine {
             }
         }
 
-        // 6. Tap Stock or recycle Waste
-        if (clean.stock.isNotEmpty()) {
-            return clean.copy(hintStock = true) to "Tap the Stock pile to turn fresh cards."
+        // 5. Nothing obvious: search for the shortest series of moves that gets somewhere, and
+        //    suggest its first step. (Before, this just said "Tap the Stock" even when drawing
+        //    couldn't help, so the hint went round in circles.)
+        return when (val result = searchForProgress(clean, budget = HINT_SEARCH_BUDGET)) {
+            is SearchResult.Progress -> hintFor(clean, result.firstMove)
+            SearchResult.Dead -> clean.copy(
+                outcome = GameOutcome.STUCK,
+                statusNote = "No useful moves remain—try Undo or deal a fresh shuffle."
+            ) to "I've checked every line of play: no move can free another card on this deal. Try Undo or a fresh shuffle!"
+            SearchResult.Unknown -> clean to "I can't see a clear way forward from here—try Undo or deal a fresh shuffle."
         }
-        if (clean.waste.isNotEmpty()) {
-            return clean.copy(hintStock = true) to "Tap the empty Stock slot to recycle the Waste pile."
-        }
-
-        return clean to "No obvious progress left on the felt—try Undo or deal a fresh shuffle!"
     }
+
+    /** Hints run in the background, so they can afford a much deeper search than the per-move check. */
+    private const val HINT_SEARCH_BUDGET = 40_000
 
     private fun tryAutoMoveWaste(state: KlondikeState): KlondikeStep {
         val card = state.waste.lastOrNull() ?: return KlondikeStep(state.copy(selected = null))
@@ -419,6 +420,7 @@ object KlondikeEngine {
         val next = clean.copy(
             waste = newWaste,
             foundations = newFoundations,
+            foundationHighWater = maxOf(clean.foundationHighWater, newFoundations.sumOf { it.size }),
             tableau = newTableau,
             moves = clean.moves + 1,
             score = clean.score + bonus,
@@ -503,13 +505,27 @@ object KlondikeEngine {
     private fun positionKey(state: KlondikeState): Any =
         listOf(state.stock, state.waste, state.foundations, state.tableau)
 
+    /** One move the search can make, so a hint can name it. */
+    private sealed interface SearchMove {
+        data object Stock : SearchMove
+        data class WasteToFoundation(val f: Int) : SearchMove
+        data class WasteToTableau(val col: Int) : SearchMove
+        data class TableauToFoundation(val src: Int, val f: Int) : SearchMove
+        data class TableauToTableau(val src: Int, val index: Int, val dst: Int) : SearchMove
+        data class FoundationToTableau(val f: Int, val col: Int) : SearchMove
+    }
+
     /** Every position one legal move away (Stock taps, Waste plays, Tableau moves, Foundation cards sent back down). */
-    private fun successors(state: KlondikeState): List<KlondikeState> {
-        val out = ArrayList<KlondikeState>()
-        tapStockImpl(state).let { if (it.moved) out += it.state }
+    private fun successors(state: KlondikeState): List<Pair<KlondikeState, SearchMove>> {
+        val out = ArrayList<Pair<KlondikeState, SearchMove>>()
+        tapStockImpl(state).let { if (it.moved) out += it.state to SearchMove.Stock }
         if (state.waste.isNotEmpty()) {
-            for (f in 0..3) tryMoveSelectionToFoundation(state, KlondikeSelection.Waste, f).let { if (it.moved) out += it.state }
-            for (c in 0..6) tryMoveSelectionToTableau(state, KlondikeSelection.Waste, c).let { if (it.moved) out += it.state }
+            for (f in 0..3) tryMoveSelectionToFoundation(state, KlondikeSelection.Waste, f).let {
+                if (it.moved) out += it.state to SearchMove.WasteToFoundation(f)
+            }
+            for (c in 0..6) tryMoveSelectionToTableau(state, KlondikeSelection.Waste, c).let {
+                if (it.moved) out += it.state to SearchMove.WasteToTableau(c)
+            }
         }
         for (src in 0..6) {
             val col = state.tableau[src]
@@ -518,16 +534,64 @@ object KlondikeEngine {
                 if (i == 0 && col[i].card.rank == Rank.KING) continue // a King already heading a column has nowhere better to go
                 val sel = KlondikeSelection.Tableau(src, i)
                 if (i == col.lastIndex) {
-                    for (f in 0..3) tryMoveSelectionToFoundation(state, sel, f).let { if (it.moved) out += it.state }
+                    for (f in 0..3) tryMoveSelectionToFoundation(state, sel, f).let {
+                        if (it.moved) out += it.state to SearchMove.TableauToFoundation(src, f)
+                    }
                 }
-                for (c in 0..6) if (c != src) tryMoveSelectionToTableau(state, sel, c).let { if (it.moved) out += it.state }
+                for (c in 0..6) if (c != src) tryMoveSelectionToTableau(state, sel, c).let {
+                    if (it.moved) out += it.state to SearchMove.TableauToTableau(src, i, c)
+                }
             }
         }
         for (f in 0..3) {
             if (state.foundations[f].isEmpty()) continue
-            for (c in 0..6) tryMoveSelectionToTableau(state, KlondikeSelection.Foundation(f), c).let { if (it.moved) out += it.state }
+            for (c in 0..6) tryMoveSelectionToTableau(state, KlondikeSelection.Foundation(f), c).let {
+                if (it.moved) out += it.state to SearchMove.FoundationToTableau(f, c)
+            }
         }
         return out
+    }
+
+    private sealed interface SearchResult {
+        /** A sequence of moves leads to progress; [firstMove] starts it. */
+        data class Progress(val firstMove: SearchMove) : SearchResult
+        /** Every reachable position was checked and none makes progress: the deal is lost. */
+        data object Dead : SearchResult
+        /** Ran out of budget before finding either. */
+        data object Unknown : SearchResult
+    }
+
+    /**
+     * Breadth-first search for the shortest sequence of moves that sends another card to a
+     * Foundation or turns over a hidden card (the only things that bring a win closer).
+     */
+    private fun searchForProgress(state: KlondikeState, budget: Int): SearchResult {
+        // Progress means beating the best this deal has done, not just undoing a step back
+        val startFoundation = maxOf(state.foundationCount, state.foundationHighWater)
+        val startHidden = hiddenCount(state)
+        val start = state.copy(outcome = GameOutcome.ONGOING, selected = null)
+        // For each position: the first move of the path that reached it
+        val firstMoves = HashMap<Any, SearchMove?>()
+        val queue = ArrayDeque<KlondikeState>()
+        firstMoves[positionKey(start)] = null
+        queue.addLast(start)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            val firstOfCurrent = firstMoves[positionKey(current)]
+            for ((next, move) in successors(current)) {
+                val first = firstOfCurrent ?: move
+                if (next.foundationCount > startFoundation || hiddenCount(next) < startHidden) {
+                    return SearchResult.Progress(first)
+                }
+                val key = positionKey(next)
+                if (!firstMoves.containsKey(key)) {
+                    if (firstMoves.size >= budget) return SearchResult.Unknown
+                    firstMoves[key] = first
+                    queue.addLast(next)
+                }
+            }
+        }
+        return SearchResult.Dead
     }
 
     /**
@@ -535,25 +599,43 @@ object KlondikeEngine {
      * hidden card, so the deal can't be won. Searches a bounded number of positions; if the search
      * runs out of budget it assumes the game is still alive.
      */
-    internal fun hasNoUsefulMoves(state: KlondikeState, budget: Int = 2500): Boolean {
-        val startFoundation = state.foundationCount
-        val startHidden = hiddenCount(state)
-        val start = state.copy(outcome = GameOutcome.ONGOING, selected = null)
-        val seen = HashSet<Any>()
-        val queue = ArrayDeque<KlondikeState>()
-        seen.add(positionKey(start))
-        queue.addLast(start)
-        while (queue.isNotEmpty()) {
-            val current = queue.removeFirst()
-            for (next in successors(current)) {
-                if (next.foundationCount > startFoundation || hiddenCount(next) < startHidden) return false
-                if (seen.add(positionKey(next))) {
-                    if (seen.size > budget) return false
-                    queue.addLast(next)
-                }
-            }
+    internal fun hasNoUsefulMoves(state: KlondikeState, budget: Int = 2500): Boolean =
+        searchForProgress(state, budget) == SearchResult.Dead
+
+    /** Turns the first move of a winning path into a hint the table can show. */
+    private fun hintFor(clean: KlondikeState, move: SearchMove): Pair<KlondikeState, String> = when (move) {
+        SearchMove.Stock ->
+            if (clean.stock.isNotEmpty()) clean.copy(hintStock = true) to "Tap the Stock pile to turn fresh cards."
+            else clean.copy(hintStock = true) to "Tap the empty Stock slot to recycle the Waste pile."
+        is SearchMove.WasteToFoundation -> {
+            val card = clean.waste.last()
+            clean.copy(hintCardIds = setOf(card.id), hintTargetFoundation = move.f) to
+                "Send ${card.shortLabel} from the Waste straight to its Foundation."
         }
-        return true
+        is SearchMove.WasteToTableau -> {
+            val card = clean.waste.last()
+            val dst = clean.tableau[move.col]
+            val destDesc = if (dst.isEmpty()) "empty Column ${move.col + 1}" else "${dst.last().card.shortLabel} in Column ${move.col + 1}"
+            clean.copy(hintCardIds = setOf(card.id), hintTargetCol = move.col) to "Play ${card.shortLabel} from Waste onto $destDesc."
+        }
+        is SearchMove.TableauToFoundation -> {
+            val card = clean.tableau[move.src].last().card
+            clean.copy(hintCardIds = setOf(card.id), hintTargetFoundation = move.f) to
+                "Send ${card.shortLabel} from Column ${move.src + 1} up to its Foundation."
+        }
+        is SearchMove.TableauToTableau -> {
+            val card = clean.tableau[move.src][move.index].card
+            val dst = clean.tableau[move.dst]
+            val destDesc = if (dst.isEmpty()) "empty Column ${move.dst + 1}" else "${dst.last().card.shortLabel} in Column ${move.dst + 1}"
+            clean.copy(hintCardIds = setOf(card.id), hintTargetCol = move.dst) to "Move ${card.shortLabel} onto $destDesc."
+        }
+        is SearchMove.FoundationToTableau -> {
+            val card = clean.foundations[move.f].last()
+            val dst = clean.tableau[move.col]
+            val destDesc = if (dst.isEmpty()) "empty Column ${move.col + 1}" else "${dst.last().card.shortLabel} in Column ${move.col + 1}"
+            clean.copy(hintCardIds = setOf(card.id), hintTargetCol = move.col) to
+                "Bring ${card.shortLabel} back down from its Foundation onto $destDesc—it opens up a play."
+        }
     }
 
     private fun KlondikeStep.withStuckCheck(): KlondikeStep =

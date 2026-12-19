@@ -237,7 +237,7 @@ object ParlorRulebooks {
             sections = listOf(
                 RuleSection("Free Cells & Columns", "Each of the 4 brass Free Cells holds a single card. Tableau columns build downward in alternating colors, and any card or legal sequence can move into an empty column."),
                 RuleSection("Smart Supermoves", "Tap any card inside an alternating-color sequence to move the entire run at once—automatically enabled whenever you have enough empty Free Cells and empty columns to support the transfer!"),
-                RuleSection("Foundations", "Tap a top card twice or tap its matching Foundation slot to send Aces and consecutive suit ranks home.")
+                RuleSection("Foundations", "Aces go home to the Foundations on their own as soon as they're free. Tap a top card twice or tap its matching Foundation slot to send the next card of its suit home.")
             ),
             parlorTip = "Keep at least two Free Cells open whenever possible; an empty tableau column doubles how many cards you can shift at once!"
         )

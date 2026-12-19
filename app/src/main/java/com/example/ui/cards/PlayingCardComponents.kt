@@ -14,8 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -145,6 +145,7 @@ fun PlayingCardView(
         else -> Color(0xFFCBBBA0)
     }
     val borderWidth = if (isSelected || isHinted || isHighlighted || badgeColor != null) 2.2.dp else 1.dp
+    val isDimmed = !(isPlayable || isSelected || isHinted || !dimWhenUnplayable)
     val cornerRadius = (width.value * 0.14f).dp.coerceIn(6.dp, 11.dp)
     val ultraCompact = width < 52.dp
     val compact = width < 62.dp
@@ -156,13 +157,18 @@ fun PlayingCardView(
             .size(width = width, height = height)
             .shadow(elevation = if (isSelected || isHinted) 8.dp else 3.dp, shape = RoundedCornerShape(cornerRadius))
             .clip(RoundedCornerShape(cornerRadius))
+            // Cards that can't be played yet are shaded but stay solid (see-through cards let the
+            // felt and the cards behind show through)
+            .drawWithContent {
+                drawContent()
+                if (isDimmed) drawRect(Color(0xFF1B120C).copy(alpha = 0.38f))
+            }
             .background(
                 Brush.verticalGradient(
                     colors = listOf(Color(0xFFFFFBF1), Color(0xFFF3E8D2))
                 )
             )
             .border(borderWidth, borderColor, RoundedCornerShape(cornerRadius))
-            .alpha(if (isPlayable || isSelected || isHinted || !dimWhenUnplayable) 1f else 0.62f)
             .then(
                 if (onClick != null) Modifier.clickable(enabled = isPlayable || isSelected, onClick = onClick)
                 else Modifier

@@ -197,7 +197,7 @@ fun KlondikeTableView(
                                             width = cardW,
                                             height = cardH,
                                             isSelected = isSelected,
-                                            isHinted = isHintTarget,
+                                            isHinted = isHintTarget || top.id in state.hintCardIds,
                                             onClick = { onTapFoundation(fIdx) }
                                         )
                                     }

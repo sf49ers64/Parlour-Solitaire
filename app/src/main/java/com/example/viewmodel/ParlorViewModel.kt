@@ -360,6 +360,17 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(isComputingHint = false) }
                 return@launch
             }
+            // The hint search proved the deal can't be won: end it like any other dead game
+            if (hintedTable.outcome == GameOutcome.STUCK && active.outcome == GameOutcome.ONGOING) {
+                commitState(
+                    previous = active,
+                    next = hintedTable,
+                    recordUndo = false,
+                    moveSfx = ParlorSfx.HINT_CHIME,
+                    cheerWorthy = false
+                )
+                return@launch
+            }
             val companion = _uiState.value.settings.selectedCompanionId
             soundEngine.playSfx(ParlorSfx.HINT_CHIME)
             _uiState.update {

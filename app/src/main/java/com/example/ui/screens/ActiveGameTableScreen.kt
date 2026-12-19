@@ -555,6 +555,8 @@ private fun CompanionSupportPlaque(
                     style = MaterialTheme.typography.bodySmall,
                     fontStyle = if (isHintNote) FontStyle.Normal else FontStyle.Italic,
                     color = WarmIvory,
+                    // Always take three lines so a longer hint doesn't shrink the table and shift the cards
+                    minLines = 3,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -910,6 +912,8 @@ private fun dealOrderFor(table: ActiveTableState): List<String> = when (table) {
         for (row in 0 until (tab.maxOfOrNull { it.size } ?: 0)) {
             for (col in tab.indices) tab[col].getOrNull(row)?.let { add(it.id) }
         }
+        // Aces that went straight home are dealt last, onto their Foundations
+        table.data.foundations.flatten().forEach { add(it.id) }
     }
     is ActiveTableState.Yukon -> buildList {
         val tab = table.data.tableau
