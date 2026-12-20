@@ -70,6 +70,15 @@ About five minutes later, a release called `v<versionName>` appears with the sig
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
 
+## What's new in 9.1
+
+- Cards are dealt from the deck one by one, glide between piles, and flip over when drawn or uncovered.
+- Klondike hints look ahead for a real way forward instead of sending you round the Stock, and say plainly when a deal is lost.
+- FreeCell sends free Aces to the Foundations automatically.
+- Cards you can't play yet are shaded but solid instead of see-through.
+- Using a hint no longer makes the table shift.
+- A cleaner main menu, with detailed miniature tables on each game's thumbnail.
+
 ## What's new in 9.0
 
 - Switching between Draw 1 and Draw 3 mid-game now re-deals with the mode you picked.
