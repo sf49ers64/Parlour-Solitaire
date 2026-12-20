@@ -38,6 +38,7 @@ import com.example.audio.ParlorMusicTrack
 import com.example.model.*
 import com.example.ui.components.GameCabinetCard
 import com.example.ui.components.ParlorHeroBanner
+import com.example.ui.components.SessionTallyPill
 import com.example.ui.theme.*
 import com.example.viewmodel.ParlorUiState
 
@@ -65,12 +66,7 @@ fun ParlorCabinetScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             item(span = { GridItemSpan(columns) }) {
-                ParlorHeroBanner(
-                    selectedCompanion = uiState.settings.selectedCompanionId,
-                    totalTally = uiState.totalTally,
-                    onQuickPlaySignature = { onPlayGame(uiState.settings.selectedCompanionId.signatureGame) },
-                    onOpenCompanions = onOpenCompanions
-                )
+                ParlorHeroBanner(selectedCompanion = uiState.settings.selectedCompanionId)
             }
 
             item(span = { GridItemSpan(columns) }) {
@@ -91,13 +87,11 @@ fun ParlorCabinetScreen(
                     Text(
                         text = stringResource(R.string.choose_game_heading),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                    Text(
-                        text = "6 Solo Classics",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Spacer(Modifier.width(12.dp))
+                    SessionTallyPill(totalTally = uiState.totalTally)
                 }
             }
 

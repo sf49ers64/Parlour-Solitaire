@@ -13,7 +13,7 @@
     <string name="action_rules">Rules</string>
     <string name="action_back">Back to Parlour</string>
     <string name="action_rematch">Deal Again</string>
-    <string name="choose_game_heading">The Solitaire Cabinet</string>
+    <string name="choose_game_heading">Solitaire Cabinet</string>
     <string name="choose_companion_heading">Parlour Mentors</string>
     <string name="session_ledger">Evening Ledger</string>
     <string name="wins_label">Cleared</string>

@@ -40,9 +40,6 @@ import com.example.ui.theme.*
 @Composable
 fun ParlorHeroBanner(
     selectedCompanion: CompanionId,
-    totalTally: SessionTally,
-    onQuickPlaySignature: () -> Unit,
-    onOpenCompanions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tableFinish = LocalTableFinish.current
@@ -79,132 +76,75 @@ fun ParlorHeroBanner(
                     )
             )
 
+            // Title and mentor line sit at the bottom of the banner, over the darkest part of the image
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        color = tableFinish.feltBottom.copy(alpha = 0.9f),
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, tableFinish.brassTrim.copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = BrassGoldBright,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "6-IN-1 SOLO CARD PACK",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = WarmIvory,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    if (totalTally.deals > 0) {
-                        Surface(
-                            color = Color(0xCC241914),
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.5f))
-                        ) {
-                            Text(
-                                text = "${totalTally.wins} Cleared · ${totalTally.deals} Deals",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = BrassGoldBright,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = WarmIvory
-                        )
-                        Text(
-                            text = "Hints & encouragement by ${selectedCompanion.displayName}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = WarmSand
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = onQuickPlaySignature,
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .testTag("hero_quick_play_button"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BrassGold,
-                                contentColor = ParlorEspresso
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Deal ${selectedCompanion.signatureGame.title}", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(onClick = onOpenCompanions)
-                                .testTag("hero_change_companion_chip"),
-                            color = Color(0xCC241914),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, WarmIvory.copy(alpha = 0.28f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(selectedCompanion.portraitRes),
-                                    contentDescription = stringResource(R.string.cd_companion_portrait),
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .border(1.dp, BrassGold, CircleShape)
-                                )
-                                Text(
-                                    text = "Mentors",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = WarmIvory
-                                )
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = WarmIvory
+                )
+                Text(
+                    text = "Hints & encouragement by ${selectedCompanion.displayName}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = WarmSand
+                )
             }
         }
+    }
+}
+
+/** "Cleared · Deals" running total for the session, sized to sit beside a section heading. */
+@Composable
+fun SessionTallyPill(
+    totalTally: SessionTally,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.testTag("session_tally_pill"),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TallyFigure(value = totalTally.wins, label = "Cleared")
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(14.dp)
+                    .background(BrassGold.copy(alpha = 0.45f))
+            )
+            TallyFigure(value = totalTally.deals, label = if (totalTally.deals == 1) "Deal" else "Deals")
+        }
+    }
+}
+
+@Composable
+private fun TallyFigure(value: Int, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = BrassGoldBright,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

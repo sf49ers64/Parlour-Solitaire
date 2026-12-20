@@ -213,4 +213,25 @@ class CardMotionFramesTest {
             st = com.example.engine.PyramidEngine.tapStock(st).state
         }
     }
+
+    @Test
+    fun lobbyScreen() {
+        val tallies = mapOf(
+            com.example.model.CardGameType.KLONDIKE to com.example.model.SessionTally(wins = 0, deals = 2)
+        )
+        rule.setContent {
+            ParlorClassicsTheme {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    com.example.ui.screens.ParlorCabinetScreen(
+                        uiState = com.example.viewmodel.ParlorUiState(sessionTallies = tallies),
+                        onPlayGame = {},
+                        onOpenCompanions = {},
+                        onSelectCompanion = {}
+                    )
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        capture("lobby")
+    }
 }
