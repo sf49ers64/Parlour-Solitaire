@@ -3,6 +3,7 @@ package com.example
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -234,4 +235,29 @@ class CardMotionFramesTest {
         rule.mainClock.advanceTimeBy(500)
         capture("lobby")
     }
+
+    @Test
+    fun gameThumbnails() {
+        rule.setContent {
+            ParlorClassicsTheme {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(8.dp)) {
+                        com.example.model.CardGameType.entries.chunked(2).forEach { pair ->
+                            androidx.compose.foundation.layout.Row {
+                                pair.forEach { game ->
+                                    Box(Modifier.padding(6.dp).androidx_size()) {
+                                        com.example.ui.components.GameCabinetCard(game = game, tally = null, onPlay = {})
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(300)
+        capture("thumbnails")
+    }
 }
+
+private fun Modifier.androidx_size(): Modifier = this.then(Modifier.width(178.dp))
