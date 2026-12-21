@@ -70,6 +70,10 @@ About five minutes later, a release called `v<versionName>` appears with the sig
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
 
+## What's new in 9.3
+
+- Refined the app icon: removed the outer gold border so the large, bold cards sit cleanly on the green felt without clipping on circular launchers, with proportional adaptive scaling and a Material You monochrome themed icon.
+
 ## What's new in 9.2
 
 - Klondike now sends Aces to the Foundations automatically, as FreeCell does.
