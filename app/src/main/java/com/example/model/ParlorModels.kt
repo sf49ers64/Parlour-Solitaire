@@ -227,7 +227,7 @@ object ParlorRulebooks {
             sections = listOf(
                 RuleSection("Tableau Stacking", "Build the 7 columns downward in alternating colors (e.g., red 7 on black 8). Only a King—or a sequence starting with a King—may fill an empty column."),
                 RuleSection("Stock & Waste", "Tap the Stock pile to turn 1 card (or 3 cards in Draw 3 mode) onto the Waste pile. When the Stock empties, tap it again to recycle the Waste."),
-                RuleSection("Tap to Move & Auto-Finish", "Tap a card to select it, then tap a destination column or Foundation—or tap a selected card a second time to send it straight to a matching Foundation! Once all hidden cards are uncovered, tap Auto-Finish to sweep the deck home.")
+                RuleSection("Tap to Move & Auto-Finish", "Tap a card to select it, then tap a destination column or Foundation—or tap a selected card a second time to send it straight to a matching Foundation! Aces go home on their own as soon as they're free. Once all hidden cards are uncovered, tap Auto-Finish to sweep the deck home.")
             ),
             parlorTip = "Prioritize uncovering face-down cards in the tallest columns before moving cards from the Waste pile."
         )

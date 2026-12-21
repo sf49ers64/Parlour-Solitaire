@@ -906,6 +906,8 @@ private fun dealOrderFor(table: ActiveTableState): List<String> = when (table) {
         for (row in 0 until (tab.maxOfOrNull { it.size } ?: 0)) {
             for (col in tab.indices) tab[col].getOrNull(row)?.let { add(it.card.id) }
         }
+        // Aces that went straight home are dealt last, onto their Foundations
+        table.data.foundations.flatten().forEach { add(it.id) }
     }
     is ActiveTableState.FreeCell -> buildList {
         val tab = table.data.tableau

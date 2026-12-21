@@ -190,18 +190,20 @@ class CardMotionFramesTest {
 
     @Test
     fun klondikeAceToFoundation() {
-        // A deal with an Ace face-up on a column
-        val seed = (0 until 500).first { seed ->
-            KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(seed)).tableau
-                .drop(3).any { it.last().card.rank == com.example.engine.Rank.ACE }
-        }
+        // A deal where an Ace went home at the deal and its 2 sits face-up on a column
+        fun twoOnTop(k: com.example.engine.KlondikeState): Int = k.tableau.indices.firstOrNull { c ->
+            val top = k.tableau[c].lastOrNull() ?: return@firstOrNull false
+            top.card.rank == com.example.engine.Rank.TWO && k.foundations.any { f -> f.lastOrNull()?.suit == top.card.suit }
+        } ?: -1
+        val seed = (0 until 3000).first { twoOnTop(KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(it))) >= 0 }
         var st by mutableStateOf(KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(seed)))
-        val col = st.tableau.indices.drop(3).first { st.tableau[it].last().card.rank == com.example.engine.Rank.ACE }
+        val col = twoOnTop(st)
+        val fIdx = st.foundations.indexOfFirst { f -> f.lastOrNull()?.suit == st.tableau[col].last().card.suit }
         dealFrames("ace", emptyList(), {
             KlondikeTableView(st, false, 760.dp, {}, {}, {}, { _, _ -> })
         }) {
             val selected = KlondikeEngine.tapTableauColumn(st, col, st.tableau[col].lastIndex).state
-            st = KlondikeEngine.tapFoundation(selected, 0).state
+            st = KlondikeEngine.tapFoundation(selected, fIdx).state
         }
     }
 

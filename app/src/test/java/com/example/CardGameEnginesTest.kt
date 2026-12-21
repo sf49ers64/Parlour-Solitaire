@@ -296,4 +296,20 @@ class CardGameEnginesTest {
             }
         }
     }
+
+    @Test
+    fun klondikeSendsFreeAcesHomeAutomatically() {
+        repeat(40) { seed ->
+            var k = KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(seed))
+            // The deal never leaves an Ace face-up on a column, and costs no moves or points
+            assertTrue(k.tableau.none { c -> c.lastOrNull()?.let { it.faceUp && it.card.rank == Rank.ACE } == true })
+            assertEquals(0, k.moves)
+            assertEquals(0, k.score)
+            // Drawing through the whole Stock never leaves an Ace on top of the Waste
+            repeat(30) {
+                k = KlondikeEngine.tapStock(k).state
+                assertTrue("seed $seed", k.waste.lastOrNull()?.rank != Rank.ACE)
+            }
+        }
+    }
 }

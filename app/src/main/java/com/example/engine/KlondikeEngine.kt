@@ -70,7 +70,10 @@ object KlondikeEngine {
             tableau = tableau,
             drawMode = drawMode,
             statusNote = "Tap a card to select, tap again to auto-send, or tap Stock to draw."
-        )
+        ).let { dealt ->
+            // Aces dealt face-up go straight home; the deal itself earns no points
+            dealt.autoPlayAces().copy(moves = 0, score = 0, statusNote = dealt.statusNote)
+        }
     }
 
     fun tapStock(state: KlondikeState): KlondikeStep = tapStockImpl(state).withStuckCheck()
@@ -638,8 +641,51 @@ object KlondikeEngine {
         }
     }
 
-    private fun KlondikeStep.withStuckCheck(): KlondikeStep =
-        if (moved) copy(state = state.evaluateStuck()) else this
+    private fun KlondikeStep.withStuckCheck(): KlondikeStep {
+        if (!moved) return this
+        val afterAces = state.autoPlayAces()
+        val acesWent = afterAces.foundationCount > state.foundationCount
+        return copy(
+            state = afterAces.evaluateStuck(),
+            sentToFoundation = sentToFoundation || acesWent,
+            revealedHidden = revealedHidden || afterAces.hiddenTotal() < state.hiddenTotal()
+        )
+    }
+
+    private fun KlondikeState.hiddenTotal(): Int = tableau.sumOf { col -> col.count { !it.faceUp } }
+
+    /**
+     * Sends every Ace that's free to move (top of the Waste, or face-up on top of a column) straight
+     * to an empty Foundation. There's never a reason to keep an Ace back, so Klondike does it for you.
+     * It scores and turns over the card beneath exactly as if you'd moved it yourself, but doesn't add
+     * to the move count.
+     */
+    internal fun KlondikeState.autoPlayAces(): KlondikeState {
+        if (outcome != GameOutcome.ONGOING) return this
+        var st = this
+        val sent = mutableListOf<PlayingCard>()
+        while (sent.size < 4) {
+            val wasteAce = st.waste.lastOrNull()?.takeIf { it.rank == Rank.ACE }
+            val colIdx = if (wasteAce != null) -1 else st.tableau.indexOfFirst { col ->
+                col.lastOrNull()?.let { it.faceUp && it.card.rank == Rank.ACE } == true
+            }
+            if (wasteAce == null && colIdx < 0) break
+            val card = wasteAce ?: st.tableau[colIdx].last().card
+            val sel = if (wasteAce != null) KlondikeSelection.Waste else KlondikeSelection.Tableau(colIdx, st.tableau[colIdx].lastIndex)
+            val slot = findFoundationSlot(st.foundations, card) ?: break
+            val step = tryMoveSelectionToFoundation(st, sel, slot)
+            if (!step.moved) break
+            st = step.state
+            sent += card
+        }
+        if (sent.isEmpty()) return this
+        val note = "${sent.joinToString(" & ") { it.shortLabel }} went home automatically."
+        return st.copy(
+            moves = moves,
+            selected = null,
+            statusNote = if (statusNote.isBlank()) note else "$statusNote $note"
+        )
+    }
 
     private fun KlondikeState.evaluateStuck(): KlondikeState {
         if (outcome != GameOutcome.ONGOING) return this
