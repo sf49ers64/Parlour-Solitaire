@@ -70,6 +70,12 @@ About five minutes later, a release called `v<versionName>` appears with the sig
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
 
+## What's new in 9.2
+
+- Klondike now sends Aces to the Foundations automatically, as FreeCell does.
+- A new lamp-lit card table banner on the main menu.
+- A new app icon: a brass-framed card table with the Stock, an Ace and a cascade.
+
 ## What's new in 9.1
 
 - Cards are dealt from the deck one by one, glide between piles, and flip over when drawn or uncovered.
