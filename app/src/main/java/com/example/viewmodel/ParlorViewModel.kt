@@ -120,6 +120,7 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<ParlorUiState> = _uiState.asStateFlow()
 
     private var hintJob: Job? = null
+    private var dealSfxJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -254,11 +255,16 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startGame(game: CardGameType, drawModeOverride: KlondikeDrawMode? = null) {
         hintJob?.cancel()
+        dealSfxJob?.cancel()
         val settings = _uiState.value.settings
         val initial = createInitialTable(game, drawModeOverride ?: settings.klondikeDrawMode)
         val companion = settings.selectedCompanionId
         soundEngine.setScene(ParlorMusicScene.GAMEPLAY, pickFreshGameplayTrack = true)
-        soundEngine.playSfx(ParlorSfx.CARD_SHUFFLE)
+        // Wait for the table transition and first layout frame so the riffle matches the cards flying out
+        dealSfxJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(90L)
+            soundEngine.playSfx(ParlorSfx.CARD_SHUFFLE)
+        }
         _uiState.update { state ->
             val prev = state.sessionTallies[game] ?: SessionTally()
             val updatedTallies = state.sessionTallies + (game to prev.copy(deals = prev.deals + 1))
@@ -285,6 +291,7 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun exitToParlor() {
         hintJob?.cancel()
+        dealSfxJob?.cancel()
         soundEngine.setScene(ParlorMusicScene.MAIN_MENU)
         _uiState.update {
             it.copy(

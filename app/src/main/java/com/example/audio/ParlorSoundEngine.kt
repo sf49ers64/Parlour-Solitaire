@@ -426,41 +426,70 @@ class ParlorSoundEngine(context: Context) {
     // --- PROCEDURAL CARD-TABLE SOUND EFFECTS ---
 
     private fun synthesizeSfx(sfx: ParlorSfx): ShortArray = when (sfx) {
-        ParlorSfx.CARD_SHUFFLE -> renderBuffer(0.56f) { buf ->
-            var t = 0.015f
-            for (i in 0 until 16) {
-                val arc = sin(PI * (i + 1) / 17.0).toFloat()
-                val amp = 0.28f + 0.34f * arc
-                val tone = 1900f + (i % 4) * 260f
-                addCardFlick(buf, startSec = t, durationSec = 0.022f, amp = amp, centerHz = tone, seed = 101 + i * 37)
-                t += 0.024f - 0.008f * arc
+        ParlorSfx.CARD_SHUFFLE -> renderBuffer(0.88f) { buf ->
+            // Stage 1: organic riffle flutter (accelerates naturally through the arc)
+            var t = 0.025f
+            for (i in 0 until 22) {
+                val arc = sin(PI * (i + 1) / 23.0).toFloat()
+                val amp = 0.22f + 0.30f * arc
+                val tone = 1020f + ((i * 137) % 4) * 110f
+                val jitter = (((i * 73) % 5) - 2) * 0.0012f
+                addCardFlick(
+                    buf = buf,
+                    startSec = (t + jitter).coerceAtLeast(0.01f),
+                    durationSec = 0.020f,
+                    amp = amp,
+                    centerHz = tone,
+                    seed = 101 + i * 37
+                )
+                t += 0.025f - 0.011f * arc
             }
-            addCardSlide(buf, startSec = 0.35f, durationSec = 0.11f, amp = 0.36f, seed = 777)
-            addFeltThump(buf, startSec = 0.45f, baseFreq = 135f, amp = 0.44f, decay = 48f)
+            // Stage 2: smooth bridge waterfall + velvety card-mesh slide
+            var tBridge = t + 0.035f
+            addCardSlide(buf, startSec = tBridge - 0.01f, durationSec = 0.24f, amp = 0.34f, seed = 777, brightness = 0.88f)
+            for (i in 0 until 10) {
+                val u = i / 9f
+                val arc = sin(PI * (i + 1) / 11.0).toFloat()
+                val amp = 0.16f + 0.20f * arc
+                val tone = 900f + (i % 3) * 100f
+                addCardFlick(
+                    buf = buf,
+                    startSec = tBridge,
+                    durationSec = 0.018f,
+                    amp = amp,
+                    centerHz = tone,
+                    seed = 503 + i * 29
+                )
+                tBridge += 0.022f - 0.008f * u
+            }
+            // Stage 3: soft two-tap square-up on the baize felt
+            addFeltThump(buf, startSec = tBridge + 0.02f, baseFreq = 148f, amp = 0.36f, decay = 52f)
+            addFeltThump(buf, startSec = tBridge + 0.11f, baseFreq = 128f, amp = 0.42f, decay = 46f)
         }
         ParlorSfx.CARD_DEAL -> renderBuffer(0.14f) { buf ->
-            addCardSlide(buf, startSec = 0.0f, durationSec = 0.088f, amp = 0.56f, seed = 313)
-            addCardFlick(buf, startSec = 0.062f, durationSec = 0.028f, amp = 0.28f, centerHz = 2150f, seed = 419)
-            addFeltThump(buf, startSec = 0.068f, baseFreq = 155f, amp = 0.26f, decay = 58f)
+            addCardSlide(buf, startSec = 0.0f, durationSec = 0.082f, amp = 0.44f, seed = 313, brightness = 0.95f)
+            addCardFlick(buf, startSec = 0.054f, durationSec = 0.024f, amp = 0.24f, centerHz = 1250f, seed = 419)
+            addFeltThump(buf, startSec = 0.062f, baseFreq = 165f, amp = 0.30f, decay = 58f)
         }
         ParlorSfx.CARD_SNAP -> renderBuffer(0.11f) { buf ->
-            addCardFlick(buf, startSec = 0.0f, durationSec = 0.032f, amp = 0.74f, centerHz = 2650f, seed = 521)
-            addCardSlide(buf, startSec = 0.006f, durationSec = 0.048f, amp = 0.34f, seed = 617)
-            addFeltThump(buf, startSec = 0.003f, baseFreq = 148f, amp = 0.52f, decay = 52f)
+            addCardFlick(buf, startSec = 0.0f, durationSec = 0.028f, amp = 0.56f, centerHz = 1450f, seed = 521)
+            addCardSlide(buf, startSec = 0.006f, durationSec = 0.046f, amp = 0.28f, seed = 617, brightness = 0.90f)
+            addFeltThump(buf, startSec = 0.003f, baseFreq = 152f, amp = 0.50f, decay = 52f)
         }
-        ParlorSfx.CARD_FLIP -> renderBuffer(0.13f) { buf ->
-            addCardFlick(buf, startSec = 0.0f, durationSec = 0.024f, amp = 0.46f, centerHz = 2900f, seed = 823)
-            addCardSlide(buf, startSec = 0.018f, durationSec = 0.072f, amp = 0.42f, seed = 911)
-            addFeltThump(buf, startSec = 0.072f, baseFreq = 185f, amp = 0.22f, decay = 62f)
+        ParlorSfx.CARD_FLIP -> renderBuffer(0.12f) { buf ->
+            // Silky linen air-turn finishing in a soft, warm felt-padded cardstock pat
+            addCardSlide(buf, startSec = 0.0f, durationSec = 0.056f, amp = 0.34f, seed = 911, brightness = 0.92f)
+            addCardFlick(buf, startSec = 0.022f, durationSec = 0.024f, amp = 0.24f, centerHz = 1150f, seed = 823)
+            addFeltThump(buf, startSec = 0.036f, baseFreq = 195f, amp = 0.32f, decay = 68f)
         }
         ParlorSfx.BOOK_OR_TRICK -> renderBuffer(0.28f) { buf ->
-            addCardSlide(buf, startSec = 0.0f, durationSec = 0.085f, amp = 0.48f, seed = 1021)
-            addCardSnapAccent(buf, startSec = 0.065f, amp = 0.52f, seed = 1103)
+            addCardSlide(buf, startSec = 0.0f, durationSec = 0.085f, amp = 0.40f, seed = 1021, brightness = 0.92f)
+            addCardSnapAccent(buf, startSec = 0.065f, amp = 0.48f, seed = 1103)
             addFeltNote(buf, startSec = 0.07f, freq = 523.25f, duration = 0.14f, amp = 0.24f)
             addFeltNote(buf, startSec = 0.12f, freq = 659.25f, duration = 0.14f, amp = 0.24f)
         }
         ParlorSfx.WILD_OR_BONUS -> renderBuffer(0.46f) { buf ->
-            addCardSnapAccent(buf, startSec = 0.0f, amp = 0.58f, seed = 1231)
+            addCardSnapAccent(buf, startSec = 0.0f, amp = 0.52f, seed = 1231)
             addFeltNote(buf, 0.02f, 523.25f, 0.20f, 0.32f)
             addFeltNote(buf, 0.09f, 659.25f, 0.22f, 0.34f)
             addFeltNote(buf, 0.16f, 783.99f, 0.26f, 0.36f)
@@ -470,9 +499,9 @@ class ParlorSoundEngine(context: Context) {
             addBrassChime(buf, 0.00f, 987.77f, 0.26f)
             addFeltNote(buf, 0.06f, 1318.51f, 0.24f, 0.24f)
         }
-        ParlorSfx.UNDO_TAP -> renderBuffer(0.14f) { buf ->
-            addCardSlide(buf, startSec = 0.0f, durationSec = 0.09f, amp = 0.44f, seed = 1409)
-            addCardFlick(buf, startSec = 0.055f, durationSec = 0.022f, amp = 0.28f, centerHz = 1800f, seed = 1487)
+        ParlorSfx.UNDO_TAP -> renderBuffer(0.13f) { buf ->
+            addCardSlide(buf, startSec = 0.0f, durationSec = 0.082f, amp = 0.38f, seed = 1409, brightness = 0.85f)
+            addCardFlick(buf, startSec = 0.050f, durationSec = 0.022f, amp = 0.22f, centerHz = 1100f, seed = 1487)
         }
         ParlorSfx.VICTORY_FANFARE -> renderBuffer(1.05f) { buf ->
             addCardSnapAccent(buf, startSec = 0.0f, amp = 0.36f, seed = 1601)
@@ -519,9 +548,12 @@ class ParlorSoundEngine(context: Context) {
         var rng = seed * 1664525 + 1013904223
         var prevIn = 0f
         var hpOut = 0f
-        var lpOut = 0f
-        val hpAlpha = 0.78f
-        val lpAlpha = (centerHz / (sampleRate * 0.45f)).coerceIn(0.18f, 0.85f)
+        var lp1 = 0f
+        var lp2 = 0f
+        val hpAlpha = 0.90f
+        // Cascaded 2-pole lowpass rolls off harsh upper-treble grit (-12 dB/oct) for smooth cardstock
+        val omega = (2.0 * PI * centerHz).toFloat()
+        val lpAlpha = (omega / (sampleRate + omega)).coerceIn(0.10f, 0.38f)
 
         for (i in 0 until len) {
             val idx = start + i
@@ -530,12 +562,13 @@ class ParlorSoundEngine(context: Context) {
             val white = ((rng ushr 16) and 0x7FFF) / 16383.5f - 1f
             hpOut = hpAlpha * (hpOut + white - prevIn)
             prevIn = white
-            lpOut += lpAlpha * (hpOut - lpOut)
+            lp1 += lpAlpha * (hpOut - lp1)
+            lp2 += lpAlpha * (lp1 - lp2)
 
             val t = i.toFloat() / sampleRate
-            val env = minOf(1f, t / 0.0022f) * exp(-t * (5.2f / durationSec))
-            val paperBody = 0.22f * sin(2.0 * PI * centerHz * 0.42 * t).toFloat()
-            buf[idx] += (lpOut * 1.45f + paperBody) * env * amp
+            val env = minOf(1f, t / 0.0045f) * exp(-t * (5.0f / durationSec))
+            val paperBody = 0.16f * sin(2.0 * PI * centerHz * 0.28 * t).toFloat() * exp(-t * 95f)
+            buf[idx] += (lp2 * 2.4f + paperBody) * env * amp
         }
     }
 
@@ -544,14 +577,16 @@ class ParlorSoundEngine(context: Context) {
         startSec: Float,
         durationSec: Float,
         amp: Float,
-        seed: Int
+        seed: Int,
+        brightness: Float = 1.0f
     ) {
         val start = (startSec * sampleRate).toInt()
         val len = (durationSec * sampleRate).toInt().coerceAtLeast(1)
         var rng = seed * 1103515245 + 12345
         var prev = 0f
         var hp = 0f
-        var lp = 0f
+        var lp1 = 0f
+        var lp2 = 0f
 
         for (i in 0 until len) {
             val idx = start + i
@@ -559,18 +594,22 @@ class ParlorSoundEngine(context: Context) {
             val u = i.toFloat() / len
             rng = rng * 1103515245 + 12345
             val white = ((rng ushr 16) and 0x7FFF) / 16383.5f - 1f
-            hp = 0.84f * (hp + white - prev)
+            hp = 0.91f * (hp + white - prev)
             prev = white
-            val cutoff = 0.22f + 0.36f * sin(PI * u).toFloat()
-            lp += cutoff * (hp - lp)
+            // Smooth 2-pole warm bandpass sweep eliminates sandpaper hiss on baize felt
+            val hz = (680f + 520f * sin(PI * u).toFloat()) * brightness
+            val omega = (2.0 * PI * hz).toFloat()
+            val lpAlpha = (omega / (sampleRate + omega)).coerceIn(0.08f, 0.36f)
+            lp1 += lpAlpha * (hp - lp1)
+            lp2 += lpAlpha * (lp1 - lp2)
 
-            val env = sin(PI * u).toFloat().pow(0.85f) * (1f - 0.35f * u)
-            buf[idx] += lp * env * amp * 1.35f
+            val env = sin(PI * u).toFloat().pow(1.35f) * (1f - 0.25f * u)
+            buf[idx] += lp2 * env * amp * 2.5f
         }
     }
 
     private fun addCardSnapAccent(buf: FloatArray, startSec: Float, amp: Float, seed: Int) {
-        addCardFlick(buf, startSec, 0.026f, amp, 2500f, seed)
+        addCardFlick(buf, startSec, 0.024f, amp, 1400f, seed)
         addFeltThump(buf, startSec + 0.002f, 150f, amp * 0.55f, 54f)
     }
 

@@ -1,5 +1,7 @@
 package com.example.ui.cards
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -8,6 +10,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,7 +116,31 @@ fun KlondikeTableView(
                         ) {
                             val visibleWaste = if (state.drawMode.count == 3) state.waste.takeLast(3) else state.waste.takeLast(1)
                             val fanStep = (cardW * 0.28f).coerceAtMost(14.dp)
-                            val boxW = cardW + fanStep * (visibleWaste.size - 1).coerceAtLeast(0)
+                            val maxFanSlots = if (state.drawMode.count == 3) 3 else 1
+                            val boxW = cardW + fanStep * (maxFanSlots - 1)
+
+                            // Mark buried Waste cards so uncovering them in Draw 3 sits calmly without flying backwards
+                            val buriedWasteIds = if (state.waste.size > visibleWaste.size) {
+                                state.waste.dropLast(visibleWaste.size).map { it.id }
+                            } else {
+                                emptyList()
+                            }
+                            LocalCardMotion.current?.markBuried(buriedWasteIds)
+
+                            // Keep the previous Waste fan visible underneath while newly drawn cards fly over from Stock
+                            var previousWasteFan by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
+                            var lastWasteSnapshot by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
+                            var lastWasteSize by remember(state.drawMode) { mutableIntStateOf(0) }
+                            if (visibleWaste != lastWasteSnapshot || state.waste.size != lastWasteSize) {
+                                previousWasteFan = if (visibleWaste.isNotEmpty() && state.waste.size > lastWasteSize) {
+                                    lastWasteSnapshot
+                                } else {
+                                    emptyList()
+                                }
+                                lastWasteSnapshot = visibleWaste
+                                lastWasteSize = state.waste.size
+                            }
+
                             Box(
                                 modifier = Modifier
                                     .width(boxW.coerceAtLeast(cardW))
@@ -119,32 +151,42 @@ fun KlondikeTableView(
                                 if (visibleWaste.isEmpty()) {
                                     EmptyCardSlot(width = cardW, height = cardH, label = "")
                                 } else {
-                                    // Draw 1: the card beneath shows while a new one is drawn onto it
-                                    if (state.drawMode.count == 1) {
-                                        state.waste.getOrNull(state.waste.lastIndex - 1)?.let { under ->
+                                    // Static backing fan so neither Draw 1 nor Draw 3 flashes empty felt mid-draw
+                                    val visibleIds = visibleWaste.mapTo(HashSet()) { it.id }
+                                    previousWasteFan.forEachIndexed { idx, under ->
+                                        if (under.id !in visibleIds) {
                                             PlayingCardView(
                                                 card = under,
                                                 fourColorDeck = fourColorDeck,
                                                 width = cardW,
                                                 height = cardH,
-                                                dimWhenUnplayable = false
+                                                dimWhenUnplayable = false,
+                                                animateMoves = false,
+                                                modifier = Modifier.offset(x = fanStep * idx)
                                             )
                                         }
                                     }
                                     visibleWaste.forEachIndexed { idx, card ->
-                                        val isTop = idx == visibleWaste.lastIndex
-                                        PlayingCardView(
-                                            card = card,
-                                            fourColorDeck = fourColorDeck,
-                                            width = cardW,
-                                            height = cardH,
-                                            isPlayable = isTop,
-                                            dimWhenUnplayable = false,
-                                            isSelected = isTop && state.selected == KlondikeSelection.Waste,
-                                            isHinted = isTop && card.id in state.hintCardIds,
-                                            modifier = Modifier.offset(x = fanStep * idx),
-                                            onClick = if (isTop) onTapWaste else null
-                                        )
+                                        key(card.id) {
+                                            val isTop = idx == visibleWaste.lastIndex
+                                            val fanOffsetX by animateDpAsState(
+                                                targetValue = fanStep * idx,
+                                                animationSpec = tween(durationMillis = 160),
+                                                label = "waste_fan_x"
+                                            )
+                                            PlayingCardView(
+                                                card = card,
+                                                fourColorDeck = fourColorDeck,
+                                                width = cardW,
+                                                height = cardH,
+                                                isPlayable = isTop,
+                                                dimWhenUnplayable = false,
+                                                isSelected = isTop && state.selected == KlondikeSelection.Waste,
+                                                isHinted = isTop && card.id in state.hintCardIds,
+                                                modifier = Modifier.offset(x = fanOffsetX),
+                                                onClick = if (isTop) onTapWaste else null
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -188,7 +230,8 @@ fun KlondikeTableView(
                                                 fourColorDeck = fourColorDeck,
                                                 width = cardW,
                                                 height = cardH,
-                                                dimWhenUnplayable = false
+                                                dimWhenUnplayable = false,
+                                                animateMoves = false
                                             )
                                         }
                                         PlayingCardView(

@@ -379,10 +379,13 @@ fun RulebookLibraryScreen(
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(CardGameType.entries, key = { it.id }) { game ->
+                    val selected = game == selectedGame
                     FilterChip(
-                        selected = game == selectedGame,
+                        selected = selected,
                         onClick = { onSelectGame(game) },
                         modifier = Modifier.testTag("rulebook_tab_${game.id}"),
+                        colors = goldFilterChipColors(),
+                        border = goldFilterChipBorder(selected = selected),
                         label = { Text(game.title) }
                     )
                 }
@@ -673,8 +676,9 @@ fun TableSettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                                 shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -702,6 +706,8 @@ fun TableSettingsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("music_track_shuffle"),
+                                colors = goldFilterChipColors(),
+                                border = goldFilterChipBorder(selected = settings.musicShuffleEnabled),
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Rounded.Shuffle,
@@ -718,12 +724,15 @@ fun TableSettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     rowTracks.forEach { track ->
+                                        val selected = !settings.musicShuffleEnabled && settings.musicTrack == track
                                         FilterChip(
-                                            selected = !settings.musicShuffleEnabled && settings.musicTrack == track,
+                                            selected = selected,
                                             onClick = { onSelectMusicTrack(track) },
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("music_track_${track.id}"),
+                                            colors = goldFilterChipColors(),
+                                            border = goldFilterChipBorder(selected = selected),
                                             label = {
                                                 Text(
                                                     text = track.displayName,
@@ -789,12 +798,15 @@ fun TableSettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             KlondikeDrawMode.entries.forEach { mode ->
+                                val selected = settings.klondikeDrawMode == mode
                                 FilterChip(
-                                    selected = settings.klondikeDrawMode == mode,
+                                    selected = selected,
                                     onClick = { onSelectKlondikeDrawMode(mode) },
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("klondike_mode_${mode.name.lowercase()}"),
+                                    colors = goldFilterChipColors(),
+                                    border = goldFilterChipBorder(selected = selected),
                                     label = { Text(mode.label) }
                                 )
                             }
@@ -940,3 +952,18 @@ private fun LedgerStatPill(
         }
     }
 }
+
+@Composable
+internal fun goldFilterChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+)
+
+@Composable
+internal fun goldFilterChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    selectedBorderColor = MaterialTheme.colorScheme.primary,
+    selectedBorderWidth = 1.2.dp
+)

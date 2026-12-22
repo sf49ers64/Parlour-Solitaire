@@ -48,6 +48,8 @@ import kotlinx.coroutines.launch
 class CardMotionController {
     internal val lastPositions = HashMap<String, Offset>()
     internal val faceDownIds = HashSet<String>()
+    internal val inStockIds = HashSet<String>()
+    internal val suppressNextFlight = HashSet<String>()
 
     /** Where the deck sits (the Stock), or the top of the table for games without one. */
     internal var stockOrigin: Offset? = null
@@ -73,8 +75,24 @@ class CardMotionController {
     }
 
     /** Cards back in the deck: next time they're drawn they should come out of the deck. */
-    internal fun forget(ids: Collection<String>) {
-        ids.forEach { lastPositions.remove(it) }
+    internal fun syncStock(ids: Collection<String>) {
+        inStockIds.clear()
+        inStockIds.addAll(ids)
+        ids.forEach { id ->
+            lastPositions.remove(id)
+            suppressNextFlight.remove(id)
+            faceDownIds.add(id)
+        }
+    }
+
+    /** Cards buried beneath the visible Waste fan: uncovering them later should not fly them backwards. */
+    internal fun markBuried(ids: Collection<String>) {
+        ids.forEach { id ->
+            if (id !in inStockIds) {
+                suppressNextFlight.add(id)
+                faceDownIds.remove(id)
+            }
+        }
     }
 
     /**
@@ -85,6 +103,8 @@ class CardMotionController {
         lastPositions.clear()
         pendingDeal.clear()
         faceDownIds.clear()
+        inStockIds.clear()
+        suppressNextFlight.clear()
         faceDownIds += dealOrder // every dealt card starts face-down in the deck
         dealOrder.forEachIndexed { i, id -> pendingDeal[id] = i }
         dealGeneration++
@@ -113,7 +133,7 @@ class CardMotionController {
         const val DEAL_FLIGHT_MS = 340
         const val MOVE_MS = 260
         const val MOVE_STAGGER_MS = 28L
-        const val FLIP_MS = 260
+        const val FLIP_MS = 220
     }
 }
 
@@ -156,7 +176,7 @@ fun Modifier.cardStockOrigin(stockIds: List<String> = emptyList()): Modifier = c
     if (controller == null) {
         this
     } else {
-        controller.forget(stockIds)
+        controller.syncStock(stockIds)
         // Globally positioned: stays right even when the whole table shifts after first layout
         this.onGloballyPositioned { controller.stockOrigin = it.positionInRoot() }
     }
@@ -198,9 +218,15 @@ fun Modifier.cardMotion(id: String?, faceUp: Boolean): Modifier = composed {
 
     DisposableEffect(id, generation) {
         onDispose {
-            // Remember where the card was actually showing, mid-flight included
-            motion.restPosition?.let { rest ->
-                controller.lastPositions[id] = rest + motion.currentOffset()
+            if (id in controller.inStockIds) {
+                // Card was recycled back into the Stock: keep it forgotten so the next draw flies from Stock
+                controller.lastPositions.remove(id)
+                controller.faceDownIds.add(id)
+            } else {
+                // Remember where the card was actually showing, mid-flight included
+                motion.restPosition?.let { rest ->
+                    controller.lastPositions[id] = rest + motion.currentOffset()
+                }
             }
             motion.job?.cancel()
             motion.settle()
@@ -219,6 +245,7 @@ fun Modifier.cardMotion(id: String?, faceUp: Boolean): Modifier = composed {
             if (previousRest == null) {
                 // First time this card is drawn here
                 val dealIndex = controller.pendingDeal.remove(id)
+                val wasBuried = controller.suppressNextFlight.remove(id)
                 val known = controller.lastPositions[id]
                 when {
                     dealIndex != null -> {
@@ -234,27 +261,32 @@ fun Modifier.cardMotion(id: String?, faceUp: Boolean): Modifier = composed {
                             },
                             delayMs = dealIndex * CardMotionController.DEAL_STAGGER_MS,
                             durationMs = CardMotionController.DEAL_FLIGHT_MS,
-                            flip = faceUp
+                            flip = faceUp,
+                            order = dealIndex
                         )
                     }
-                    !controller.ready -> Unit // table just opened: show cards where they are
+                    !controller.ready || wasBuried -> Unit // table just opened or uncovered from Waste: sit calmly
                     known != null && known != target -> {
+                        val stagger = controller.nextStagger()
                         motion.start(
                             scope = scope,
                             from = known - target,
-                            delayMs = controller.nextStagger() * CardMotionController.MOVE_STAGGER_MS,
+                            delayMs = stagger * CardMotionController.MOVE_STAGGER_MS,
                             durationMs = CardMotionController.MOVE_MS,
-                            flip = faceUp && motion.wasFaceDown
+                            flip = faceUp && motion.wasFaceDown,
+                            order = stagger
                         )
                     }
                     known == null && controller.stockOrigin != null -> {
-                        // Never seen before: it came off the Stock
+                        // Never seen before (or freshly recycled): it came off the Stock
+                        val stagger = controller.nextStagger()
                         motion.start(
                             scope = scope,
                             from = controller.stockOrigin!! - target,
-                            delayMs = controller.nextStagger() * CardMotionController.MOVE_STAGGER_MS,
+                            delayMs = stagger * CardMotionController.MOVE_STAGGER_MS,
                             durationMs = CardMotionController.MOVE_MS,
-                            flip = faceUp
+                            flip = faceUp,
+                            order = stagger
                         )
                     }
                     faceUp && motion.wasFaceDown -> motion.startFlip(scope)
@@ -274,7 +306,7 @@ fun Modifier.cardMotion(id: String?, faceUp: Boolean): Modifier = composed {
                 controller.lastPositions[id] = p
             }
         }
-        .zIndex(if (motion.flying) 10f else 0f)
+        .zIndex(if (motion.flying) 10f + motion.flightOrder * 0.01f else 0f)
         // Two layers: the outer one carries the card across the table, the inner one turns it
         // over. Keeping them apart stops the turn from mirroring the slide.
         .graphicsLayer {
@@ -309,6 +341,7 @@ private class CardMotionState(
     var flipAngle by mutableFloatStateOf(0f)
     var flying by mutableStateOf(false)
     var hidden by mutableStateOf(false)
+    var flightOrder by mutableIntStateOf(0)
     var wasFaceDown = false
     var job: Job? = null
     private var generation = 0
@@ -329,6 +362,7 @@ private class CardMotionState(
         delayMs: Long,
         durationMs: Int,
         flip: Boolean,
+        order: Int = 0,
         fromLater: (() -> Offset)? = null
     ) {
         val gen = ++generation
@@ -337,6 +371,7 @@ private class CardMotionState(
         if (from != null) this.from = from else hidden = true
         progress = 0f
         flying = true
+        flightOrder = order
         if (flip) flipAngle = 180f
         if (!holdingLayer) {
             holdingLayer = true
@@ -350,13 +385,14 @@ private class CardMotionState(
                     this@CardMotionState.from = fromLater()
                     hidden = false
                 }
-                // Slide and turn over together; the card has landed once both are done
+                // Slide and turn over together, finishing the turn right as the card lands
                 kotlinx.coroutines.coroutineScope {
                     if (flip) {
                         launch {
-                            // Turn over during the second half of the flight
-                            delay((durationMs * 0.35f).toLong())
-                            animate(180f, 0f, animationSpec = tween(CardMotionController.FLIP_MS, easing = FastOutSlowInEasing)) { v, _ ->
+                            val flipDelay = (durationMs * 0.32f).toLong()
+                            val flipDuration = (durationMs - flipDelay.toInt()).coerceAtLeast(150)
+                            delay(flipDelay)
+                            animate(180f, 0f, animationSpec = tween(flipDuration, easing = FastOutSlowInEasing)) { v, _ ->
                                 flipAngle = v
                             }
                         }

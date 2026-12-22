@@ -133,13 +133,18 @@ fun ActiveGameTableScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = activeTable.gameType.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = WarmIvory,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = activeTable.gameType.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = WarmIvory,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(
@@ -154,21 +159,6 @@ fun ActiveGameTableScreen(
                     }
                 },
                 actions = {
-                    val canHint = activeTable.outcome == GameOutcome.ONGOING && !uiState.isComputingHint
-                    IconButton(
-                        onClick = {
-                            triggerTapHaptic()
-                            viewModel.requestHint()
-                        },
-                        enabled = canHint,
-                        modifier = Modifier.testTag("action_hint_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lightbulb,
-                            contentDescription = stringResource(R.string.cd_hint_button),
-                            tint = if (canHint) BrassGoldBright else WarmSand.copy(alpha = 0.35f)
-                        )
-                    }
                     val canUndo = uiState.undoStack.isNotEmpty()
                     IconButton(
                         onClick = {
@@ -214,7 +204,7 @@ fun ActiveGameTableScreen(
                         Icon(
                             imageVector = Icons.Rounded.MenuBook,
                             contentDescription = stringResource(R.string.cd_rules_button),
-                            tint = BrassGoldBright
+                            tint = WarmIvory
                         )
                     }
                 },
@@ -778,10 +768,13 @@ private fun QuickTableSetupSheet(
         Text("Parlour Mentor (Hints & Support)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CompanionId.entries.forEach { companion ->
+                val selected = settings.selectedCompanionId == companion
                 FilterChip(
-                    selected = settings.selectedCompanionId == companion,
+                    selected = selected,
                     onClick = { onSelectCompanion(companion) },
                     modifier = Modifier.weight(1f),
+                    colors = goldFilterChipColors(),
+                    border = goldFilterChipBorder(selected = selected),
                     label = {
                         Text(
                             text = companion.displayName.substringAfter(" "),
@@ -797,10 +790,13 @@ private fun QuickTableSetupSheet(
             Text("Klondike Stock Draw (deals fresh hand)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KlondikeDrawMode.entries.forEach { mode ->
+                    val selected = settings.klondikeDrawMode == mode
                     FilterChip(
-                        selected = settings.klondikeDrawMode == mode,
+                        selected = selected,
                         onClick = { onSelectKlondikeDrawMode(mode) },
                         modifier = Modifier.weight(1f),
+                        colors = goldFilterChipColors(),
+                        border = goldFilterChipBorder(selected = selected),
                         label = { Text(mode.label) }
                     )
                 }
@@ -813,6 +809,8 @@ private fun QuickTableSetupSheet(
                 selected = settings.musicEnabled,
                 onClick = { onToggleMusic(!settings.musicEnabled) },
                 modifier = Modifier.weight(1f),
+                colors = goldFilterChipColors(),
+                border = goldFilterChipBorder(selected = settings.musicEnabled),
                 label = { Text("Music") },
                 leadingIcon = {
                     Icon(
@@ -826,6 +824,8 @@ private fun QuickTableSetupSheet(
                 selected = settings.sfxEnabled,
                 onClick = { onToggleSfx(!settings.sfxEnabled) },
                 modifier = Modifier.weight(1f),
+                colors = goldFilterChipColors(),
+                border = goldFilterChipBorder(selected = settings.sfxEnabled),
                 label = { Text("SFX") },
                 leadingIcon = {
                     Icon(
@@ -839,6 +839,8 @@ private fun QuickTableSetupSheet(
                 selected = settings.fourColorDeck,
                 onClick = { onToggleFourColor(!settings.fourColorDeck) },
                 modifier = Modifier.weight(1f),
+                colors = goldFilterChipColors(),
+                border = goldFilterChipBorder(selected = settings.fourColorDeck),
                 label = { Text("4-Color") }
             )
         }

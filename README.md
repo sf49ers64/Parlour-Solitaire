@@ -70,6 +70,13 @@ About five minutes later, a release called `v<versionName>` appears with the sig
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
 
+## What's new in 9.4
+
+- Smoother, warmer card flip, draw, and shuffle sounds without scratchy high-frequency hiss, plus refined shuffle timing synced to the opening deal.
+- Cleaner gameplay top bar: removed the redundant Hint button, centered the game title, and made the Rules icon white to match the other bar actions.
+- Fixed Klondike Draw 3 flicker when drawing, playing from Waste, or recycling the Stock.
+- Styled selection boxes in Table settings, Rulebook, and Quick Setup in warm gold (keeping the green volume track).
+
 ## What's new in 9.3
 
 - Refined the app icon: removed the outer gold border so the large, bold cards sit cleanly on the green felt without clipping on circular launchers, with proportional adaptive scaling and a Material You monochrome themed icon.
