@@ -84,25 +84,15 @@ fun ParlorHeroBanner(
                     )
             )
 
-            // Title and mentor line sit at the bottom of the banner, over the darkest part of the image
-            Column(
+            // Title sits cleanly at the bottom of the banner over the darkest part of the image
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = WarmIvory,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = WarmIvory
-                )
-                Text(
-                    text = "Hints & encouragement by ${selectedCompanion.displayName}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = WarmSand
-                )
-            }
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+            )
         }
     }
 }

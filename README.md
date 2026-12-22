@@ -1,6 +1,6 @@
 # Parlour - Solitaire
 
-A classic solitaire collection for Android, inspired by the vintage Hoyle card-game packs on old PCs. Six games, one cosy parlour: green baize, brass lamps, a little chamber music, and a mentor at your elbow when you're stuck.
+A classic solitaire collection for Android, inspired by vintage parlour card-game collections. Six games, one cosy parlour: green baize, brass lamps, a little chamber music, and a mentor at your elbow when you're stuck.
 
 [**⬇ Download the latest APK**](https://github.com/sf49ers64/Parlour-Solitaire/releases/latest)
 
@@ -29,7 +29,7 @@ Every game has its full rules built into the app.
 - **Knows when a deal is dead.** If no moves can still help, the game says so instead of letting you cycle the deck forever.
 - **Parlour mentors.** Capt. Redbeard, Lady Evelyn or Prof. Barnaby cheer you on, react to your play and deliver the hints.
 - **Original soundtrack.** Seven pieces, from the Grand Parlour Overture to Brass Lamp Swing. Shuffle them or pin a favourite.
-- **Make it yours.** Four table finishes (Emerald Baize, Crimson Velvet, Admiralty Navy, Walnut Study), a four-colour deck option, Evening Parlour lighting, haptics, and separate music and sound-effect controls.
+- **Make it yours.** Four table finishes (Emerald Baize, Crimson Velvet, Admiralty Navy, Walnut Study), a four-colour deck option, haptics, and separate music and sound-effect controls.
 - **No ads, no account, no internet needed.**
 
 ## Installing
@@ -69,6 +69,14 @@ Releases are built and published automatically by GitHub Actions:
 About five minutes later, a release called `v<versionName>` appears with the signed APK attached. Pushes that don't change the version are skipped. You can also start a build from the **Actions** tab with **Run workflow**.
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
+
+## What's new in 9.5
+
+- Changed the Mentors screen Play buttons to gold.
+- Cleaned up the main menu banner: removed the hints & encouragement subtitle and moved the Parlour - Solitaire title down.
+- Stacked mentor portraits above names in the mentor selector so Redbeard always shows in full.
+- Removed the Evening Parlour Lighting toggle and kept the warm dark parlour theme on by default.
+- Replaced remaining "Hoyle" references with "Parlour".
 
 ## What's new in 9.4
 

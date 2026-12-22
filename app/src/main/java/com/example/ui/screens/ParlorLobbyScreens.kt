@@ -168,19 +168,21 @@ private fun QuickMentorSelectorStrip(
                             else MaterialTheme.colorScheme.outlineVariant
                         )
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Image(
                                 painter = painterResource(companion.portraitRes),
                                 contentDescription = companion.displayName,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(32.dp)
                                     .clip(CircleShape)
-                                    .border(1.dp, BrassGold, CircleShape)
+                                    .border(1.2.dp, BrassGold, CircleShape)
                             )
                             Text(
                                 text = companion.displayName.substringAfter(" "),
@@ -189,7 +191,7 @@ private fun QuickMentorSelectorStrip(
                                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = false
                             )
                         }
                     }
@@ -278,7 +280,9 @@ fun CompanionsGalleryScreen(
                                 Text(
                                     text = companion.displayName,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 if (isSelected) {
                                     Icon(
@@ -325,8 +329,12 @@ fun CompanionsGalleryScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        FilledTonalButton(
+                        Button(
                             onClick = { onPlayWithCompanion(companion, companion.signatureGame) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
                                 .testTag("play_with_companion_${companion.id}")
@@ -364,7 +372,7 @@ fun RulebookLibraryScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Hoyle's Solitaire Rulebook",
+                    text = "Parlour Solitaire Rulebook",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -523,7 +531,6 @@ fun RulebookContentCard(
 @Composable
 fun TableSettingsScreen(
     uiState: ParlorUiState,
-    onToggleDarkMode: (Boolean) -> Unit,
     onSelectFinish: (String) -> Unit,
     onSelectKlondikeDrawMode: (KlondikeDrawMode) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
@@ -812,14 +819,6 @@ fun TableSettingsScreen(
                             }
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    SettingsToggleRow(
-                        title = "Evening Parlour Lighting",
-                        subtitle = "Warm dark mahogany & brass lamp atmosphere",
-                        checked = settings.darkParlorMode,
-                        onCheckedChange = onToggleDarkMode,
-                        tag = "toggle_dark_parlor"
-                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     SettingsToggleRow(
                         title = "Tactile Card Haptics",

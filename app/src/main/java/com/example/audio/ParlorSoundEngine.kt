@@ -55,7 +55,7 @@ enum class ParlorMusicTrack(
     FIRESIDE_PARLOR(
         id = "parlor",
         displayName = "Fireside Ragtime",
-        subtitle = "Breezy vintage Hoyle parlour stride",
+        subtitle = "Breezy vintage parlour stride",
         rawResId = R.raw.music_game_02_fireside_ragtime
     ),
     VELVET_NOCTURNE(

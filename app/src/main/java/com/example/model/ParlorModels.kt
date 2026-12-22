@@ -160,7 +160,7 @@ enum class CompanionId(
         title = "Grandmaster Scholar",
         coachingStyle = "Analytical Insights",
         signatureGame = CardGameType.FREECELL,
-        bio = "Author of seven volumes on Hoyle's Patience and card combinatorics. Loves spotting hidden chains, optimal pairs, and deep FreeCell rescues.",
+        bio = "Author of seven volumes on Parlour Patience and card combinatorics. Loves spotting hidden chains, optimal pairs, and deep FreeCell rescues.",
         portraitRes = R.drawable.img_rival_professor_1797222827787,
         greetings = listOf(
             "Splendid! Adjusting my spectacles—let us unravel this shuffle together.",
@@ -168,7 +168,7 @@ enum class CompanionId(
             "A crisp deal! Take your time; I'm right here to help spot hidden lines."
         ),
         cheerQuips = listOf(
-            "Fascinating! Straight out of Hoyle's 1894 Patience Compendium!",
+            "Fascinating! Straight out of the 1894 Parlour Patience Compendium!",
             "Aha! Textbook card economy—that greatly improves your board mobility!",
             "Extraordinary foresight! You freed a pivotal rank right on cue!",
             "Capital move! The probability of clearing the deck just surged upward!"

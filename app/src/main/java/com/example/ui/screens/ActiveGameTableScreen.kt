@@ -776,11 +776,17 @@ private fun QuickTableSetupSheet(
                     colors = goldFilterChipColors(),
                     border = goldFilterChipBorder(selected = selected),
                     label = {
-                        Text(
-                            text = companion.displayName.substringAfter(" "),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = companion.displayName.substringAfter(" "),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 )
             }

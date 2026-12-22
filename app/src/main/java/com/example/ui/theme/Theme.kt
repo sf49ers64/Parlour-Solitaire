@@ -95,7 +95,7 @@ data class TableFinishPalette(
 val EmeraldBaizeTable = TableFinishPalette(
     id = "emerald",
     displayName = "Emerald Baize",
-    subtitle = "Classic Hoyle club green",
+    subtitle = "Classic Parlour club green",
     feltTop = Color(0xFF1F573C),
     feltBottom = Color(0xFF123424),
     frameOuter = Color(0xFF3E2415),
