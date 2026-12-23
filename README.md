@@ -70,6 +70,11 @@ About five minutes later, a release called `v<versionName>` appears with the sig
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
 
+## What's new in 9.6
+
+- Redesigned all six Solitaire Cabinet game thumbnails into larger, crisper zoomed-in parlour card vignettes with warm brass-lamp lighting and soft shadows that adapt to your chosen table felt.
+- Added the GNU General Public License v3.0 (`LICENSE`).
+
 ## What's new in 9.5
 
 - Changed the Mentors screen Play buttons to gold.
@@ -114,3 +119,7 @@ The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` re
 - Sound effects stay snappy under rapid taps, and music picks up where it left off when you come back to the app.
 - The app asks before you leave or re-deal a game in progress.
 - The app drawer shows a clean "Solitaire".
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 — see [LICENSE](LICENSE) for details.

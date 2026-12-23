@@ -189,9 +189,7 @@ fun GameCabinetCard(
             ) {
                 MiniCardGameEmblemCanvas(
                     game = game,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 7.dp)
+                    modifier = Modifier.fillMaxSize()
                 )
 
                 if (tally != null && tally.wins > 0) {
@@ -279,34 +277,63 @@ private data class Mini(val rank: String, val suit: String) {
 private fun mini(code: String): Mini = Mini(code.dropLast(1), code.takeLast(1))
 
 /**
- * Draws a miniature card table for a game's thumbnail: real ranks and suits, card backs that match
- * the ones used in play, empty pile outlines and a little lamp-light on the felt.
+ * Draws a bold, zoomed-in miniature card-table vignette for each game's cabinet thumbnail:
+ * warm brass-lamp lighting and vignette over the active table felt, soft layered card shadows,
+ * crisp readable ranks & suits, and each game's signature layout.
  */
 private class MiniTablePainter(private val scope: DrawScope, private val textMeasurer: TextMeasurer) {
     private val w = scope.size.width
     private val h = scope.size.height
+    private val safeW = w * 0.86f
+    private val safeH = h * 0.82f
     private val corner get() = CornerRadius(cardW * 0.14f, cardW * 0.14f)
 
-    /** Card width; every layout sets it from the space available. */
-    var cardW = 30f
-    val cardH get() = cardW * 1.4f
+    /** Card width; each vignette sizes it generously from the available space. */
+    var cardW = 36f
+    val cardH get() = cardW * 1.38f
 
     init {
-        // Lamp-light pooling in the middle of the felt
+        // Warm overhead brass-lamp glow pooling from upper right
         scope.drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-                center = Offset(w * 0.5f, h * 0.35f),
-                radius = maxOf(w, h) * 0.75f
+                colors = listOf(Color(0x30FFE6A8), Color(0x10FFE094), Color.Transparent),
+                center = Offset(w * 0.72f, h * 0.18f),
+                radius = maxOf(w, h) * 0.82f
             )
+        )
+        // Subtle dark table-edge vignette so cards pop cleanly on every felt finish
+        scope.drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f)),
+                center = Offset(w * 0.5f, h * 0.45f),
+                radius = maxOf(w, h) * 0.78f
+            )
+        )
+        // Fine parlour brass inner hairline frame
+        val inset = minOf(w, h) * 0.045f
+        scope.drawRoundRect(
+            color = BrassGold.copy(alpha = 0.28f),
+            topLeft = Offset(inset, inset),
+            size = Size(w - inset * 2, h - inset * 2),
+            cornerRadius = CornerRadius(inset * 1.8f, inset * 1.8f),
+            style = Stroke(width = 1.2f)
         )
     }
 
     private fun shadow(x: Float, y: Float, lifted: Boolean = false) = with(scope) {
-        val d = if (lifted) cardW * 0.16f else cardW * 0.06f
+        val d = if (lifted) cardW * 0.14f else cardW * 0.055f
+        val spread = if (lifted) cardW * 0.055f else cardW * 0.025f
+        // Soft outer penumbra
         drawRoundRect(
-            color = Color.Black.copy(alpha = if (lifted) 0.38f else 0.30f),
-            topLeft = Offset(x + d * 0.6f, y + d),
+            color = Color.Black.copy(alpha = if (lifted) 0.20f else 0.16f),
+            topLeft = Offset(x + d * 0.5f - spread, y + d - spread * 0.3f),
+            size = Size(cardW + spread * 2, cardH + spread * 2),
+            cornerRadius = CornerRadius(cardW * 0.16f, cardW * 0.16f)
+        )
+        // Tighter contact shadow
+        drawRoundRect(
+            color = Color.Black.copy(alpha = if (lifted) 0.34f else 0.28f),
+            topLeft = Offset(x + d * 0.45f, y + d * 0.85f),
             size = Size(cardW, cardH),
             cornerRadius = corner
         )
@@ -315,32 +342,48 @@ private class MiniTablePainter(private val scope: DrawScope, private val textMea
     fun face(x: Float, y: Float, card: Mini, glow: Color? = null, lifted: Boolean = false, angle: Float = 0f) = with(scope) {
         rotate(angle, pivot = Offset(x + cardW / 2, y + cardH / 2)) {
             shadow(x, y, lifted)
+            if (glow != null) {
+                val aura = cardW * 0.05f
+                drawRoundRect(
+                    color = glow.copy(alpha = 0.32f),
+                    topLeft = Offset(x - aura, y - aura),
+                    size = Size(cardW + aura * 2, cardH + aura * 2),
+                    cornerRadius = CornerRadius(cardW * 0.17f, cardW * 0.17f)
+                )
+            }
             drawRoundRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFFFFFBF1), Color(0xFFF0E4CC)), startY = y, endY = y + cardH),
+                brush = Brush.verticalGradient(listOf(Color(0xFFFFFDF6), Color(0xFFEFE3C8)), startY = y, endY = y + cardH),
                 topLeft = Offset(x, y),
                 size = Size(cardW, cardH),
                 cornerRadius = corner
             )
             drawRoundRect(
-                color = glow ?: Color(0xFFCBBBA0),
+                color = glow ?: Color(0xFFBFA97F),
                 topLeft = Offset(x, y),
                 size = Size(cardW, cardH),
                 cornerRadius = corner,
-                style = Stroke(width = if (glow != null) cardW * 0.07f else cardW * 0.035f)
+                style = Stroke(width = if (glow != null) cardW * 0.075f else cardW * 0.036f)
             )
             val ink = if (card.red) MiniCardRed else MiniCardBlack
-            // Corner index: rank over a small suit
-            label(card.rank, x + cardW * 0.10f, y + cardH * 0.04f, cardH * 0.25f, ink, bold = true)
-            label(card.suit, x + cardW * 0.11f, y + cardH * 0.27f, cardH * 0.17f, ink)
-            // Big suit in the middle (lower right, so the index stays clear when cards overlap)
-            labelCentered(card.suit, x + cardW * 0.58f, y + cardH * 0.62f, cardH * 0.42f, ink)
+            // Clean top header strip: rank on top-left, small suit on top-right (legible in cascades)
+            label(card.rank, x + cardW * 0.10f, y + cardH * 0.05f, cardH * 0.27f, ink, bold = true)
+            labelRight(card.suit, x + cardW * 0.90f, y + cardH * 0.06f, cardH * 0.23f, ink)
+            // Bold central suit pip in lower body
+            labelCentered(card.suit, x + cardW * 0.50f, y + cardH * 0.64f, cardH * 0.45f, ink)
         }
     }
 
     fun back(x: Float, y: Float, lifted: Boolean = false) = with(scope) {
         shadow(x, y, lifted)
         drawRoundRect(color = Color(0xFFF6ECD7), topLeft = Offset(x, y), size = Size(cardW, cardH), cornerRadius = corner)
-        val inset = cardW * 0.09f
+        drawRoundRect(
+            color = Color(0xFFBFA97F),
+            topLeft = Offset(x, y),
+            size = Size(cardW, cardH),
+            cornerRadius = corner,
+            style = Stroke(width = cardW * 0.032f)
+        )
+        val inset = cardW * 0.095f
         val ix = x + inset
         val iy = y + inset
         val iw = cardW - inset * 2
@@ -356,8 +399,8 @@ private class MiniTablePainter(private val scope: DrawScope, private val textMea
             val step = cardW * 0.22f
             var t = -ih
             while (t < iw + ih) {
-                drawLine(BrassGold.copy(alpha = 0.22f), Offset(ix + t, iy), Offset(ix + t + ih, iy + ih), strokeWidth = cardW * 0.025f)
-                drawLine(BrassGold.copy(alpha = 0.22f), Offset(ix + t + ih, iy), Offset(ix + t, iy + ih), strokeWidth = cardW * 0.025f)
+                drawLine(BrassGold.copy(alpha = 0.24f), Offset(ix + t, iy), Offset(ix + t + ih, iy + ih), strokeWidth = cardW * 0.025f)
+                drawLine(BrassGold.copy(alpha = 0.24f), Offset(ix + t + ih, iy), Offset(ix + t, iy + ih), strokeWidth = cardW * 0.025f)
                 t += step
             }
         }
@@ -368,39 +411,40 @@ private class MiniTablePainter(private val scope: DrawScope, private val textMea
             cornerRadius = CornerRadius(cardW * 0.08f, cardW * 0.08f),
             style = Stroke(width = cardW * 0.035f)
         )
-        drawOval(
+        val medR = minOf(iw, ih) * 0.24f
+        drawCircle(
             color = BrassGoldBright,
-            topLeft = Offset(x + cardW * 0.32f, y + cardH * 0.36f),
-            size = Size(cardW * 0.36f, cardH * 0.28f),
-            style = Stroke(width = cardW * 0.04f)
+            radius = medR,
+            center = Offset(x + cardW / 2, y + cardH / 2),
+            style = Stroke(width = cardW * 0.042f)
         )
-        drawCircle(BrassGoldBright, radius = cardW * 0.06f, center = Offset(x + cardW / 2, y + cardH / 2))
+        drawCircle(BrassGoldBright, radius = medR * 0.38f, center = Offset(x + cardW / 2, y + cardH / 2))
     }
 
-    /** An empty pile: brass outline with an optional faint letter (A for a Foundation). */
+    /** An empty pile: recessed brass outline with an optional letter (A for a Foundation). */
     fun slot(x: Float, y: Float, letter: String? = null) = with(scope) {
         drawRoundRect(
-            color = Color.Black.copy(alpha = 0.18f),
+            color = Color.Black.copy(alpha = 0.22f),
             topLeft = Offset(x, y),
             size = Size(cardW, cardH),
             cornerRadius = corner
         )
         drawRoundRect(
-            color = BrassGold.copy(alpha = 0.55f),
+            color = BrassGold.copy(alpha = 0.68f),
             topLeft = Offset(x, y),
             size = Size(cardW, cardH),
             cornerRadius = corner,
             style = Stroke(
-                width = cardW * 0.035f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(cardW * 0.12f, cardW * 0.08f))
+                width = cardW * 0.042f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(cardW * 0.14f, cardW * 0.09f))
             )
         )
-        if (letter != null) labelCentered(letter, x + cardW / 2, y + cardH / 2, cardH * 0.32f, BrassGold.copy(alpha = 0.55f))
+        if (letter != null) labelCentered(letter, x + cardW / 2, y + cardH / 2, cardH * 0.34f, BrassGoldBright.copy(alpha = 0.72f))
     }
 
-    /** A face-down pile with a little depth, like the Stock. */
+    /** A face-down pile with stacked card depth, like the Stock. */
     fun deck(x: Float, y: Float, depth: Int = 3) {
-        for (i in depth - 1 downTo 0) back(x - i * cardW * 0.05f, y - i * cardW * 0.05f)
+        for (i in depth - 1 downTo 0) back(x - i * cardW * 0.045f, y - i * cardW * 0.045f)
     }
 
     private fun label(text: String, x: Float, y: Float, heightPx: Float, color: Color, bold: Boolean = false) = with(scope) {
@@ -408,19 +452,27 @@ private class MiniTablePainter(private val scope: DrawScope, private val textMea
             text,
             TextStyle(
                 color = color,
-                fontSize = (heightPx * 0.82f).toSp(),
-                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                fontSize = (heightPx * 0.84f).toSp(),
+                fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Medium,
                 fontFamily = if (bold) PlayfairDisplayFont else null,
-                lineHeight = (heightPx * 0.9f).toSp()
+                lineHeight = (heightPx * 0.92f).toSp()
             )
         )
         drawText(layout, topLeft = Offset(x, y))
     }
 
+    private fun labelRight(text: String, rightX: Float, y: Float, heightPx: Float, color: Color) = with(scope) {
+        val layout = textMeasurer.measure(
+            text,
+            TextStyle(color = color, fontSize = (heightPx * 0.84f).toSp(), lineHeight = (heightPx * 0.92f).toSp())
+        )
+        drawText(layout, topLeft = Offset(rightX - layout.size.width, y))
+    }
+
     private fun labelCentered(text: String, cx: Float, cy: Float, heightPx: Float, color: Color) = with(scope) {
         val layout = textMeasurer.measure(
             text,
-            TextStyle(color = color, fontSize = (heightPx * 0.82f).toSp(), lineHeight = (heightPx * 0.9f).toSp())
+            TextStyle(color = color, fontSize = (heightPx * 0.86f).toSp(), lineHeight = (heightPx * 0.92f).toSp())
         )
         drawText(layout, topLeft = Offset(cx - layout.size.width / 2f, cy - layout.size.height / 2f))
     }
@@ -433,157 +485,185 @@ private class MiniTablePainter(private val scope: DrawScope, private val textMea
         return List(count) { start + it * (cardW + gap) }
     }
 
-    /** Draws [content] laid out from y = 0, moved down so it sits in the middle of the felt. */
+    /** Draws [content] laid out from y = 0, moved down so it sits vertically centered in the felt. */
     private fun centred(contentH: Float, content: () -> Unit) {
-        scope.translate(top = ((h - contentH) / 2f).coerceAtLeast(0f)) { content() }
+        scope.translate(top = ((h - contentH) / 2f).coerceAtLeast(h * 0.06f)) { content() }
     }
 
-    // ---- The six tables ----
+    // ---- The six zoomed-in vignettes ----
 
     fun klondike() {
-        // Six columns rather than seven, so the cards are big enough to read
-        val hiddenStepR = 0.13f
-        val faceStepR = 0.30f
-        val heightInCards = 1.16f + 2 * hiddenStepR + faceStepR + 1f
-        cardW = minOf(w / 7.1f, h / (heightInCards * 1.4f))
-        val xs = row(6, 0.18f)
-        centred(cardH * heightInCards) {
-            deck(xs[0], 0f)
-            face(xs[1], 0f, mini("7♣"))
-            face(xs[3], 0f, mini("A♥"), glow = HintGlow)
-            face(xs[4], 0f, mini("2♠"))
-            slot(xs[5], 0f, "A")
-            val tabTop = cardH * 1.16f
-            val runs = listOf(listOf("K♠", "Q♥"), listOf("9♦"), listOf("J♣", "10♥"), listOf("6♠"), listOf("8♥", "7♠"), listOf("5♣", "4♥"))
-            val hidden = listOf(0, 1, 2, 2, 1, 2)
-            for (c in 0..5) {
-                var y = tabTop
-                repeat(hidden[c]) { back(xs[c], y); y += cardH * hiddenStepR }
-                runs[c].forEach { code -> face(xs[c], y, mini(code)); y += cardH * faceStepR }
-            }
+        // Bold launcher-icon-inspired vignette: Stock + glowing Ace on left, 3-column Klondike staircase on right
+        val hiddenStepR = 0.16f
+        val faceStepR = 0.36f
+        val totalWInCards = 4.66f
+        val totalHInCards = 2.12f
+        cardW = minOf(safeW / totalWInCards, safeH / (totalHInCards * 1.38f))
+        val startX = (w - cardW * totalWInCards) / 2f
+        val col0 = startX
+        val col1 = startX + cardW * 1.34f
+        val col2 = col1 + cardW * 1.16f
+        val col3 = col2 + cardW * 1.16f
+        centred(cardH * totalHInCards) {
+            deck(col0, 0f, depth = 3)
+            face(col0, cardH * 1.12f, mini("A♥"), glow = BrassGoldBright)
+
+            val tabOffset = cardH * 0.20f
+            // Col 1: K♠ → Q♥
+            face(col1, tabOffset, mini("K♠"))
+            face(col1, tabOffset + cardH * faceStepR, mini("Q♥"))
+            // Col 2: 1 hidden + J♣ → 10♦
+            back(col2, tabOffset)
+            face(col2, tabOffset + cardH * hiddenStepR, mini("J♣"))
+            face(col2, tabOffset + cardH * (hiddenStepR + faceStepR), mini("10♦"))
+            // Col 3: 2 hidden + 9♠ → 8♥
+            back(col3, tabOffset)
+            back(col3, tabOffset + cardH * hiddenStepR)
+            face(col3, tabOffset + cardH * (2 * hiddenStepR), mini("9♠"))
+            face(col3, tabOffset + cardH * (2 * hiddenStepR + faceStepR), mini("8♥"))
         }
     }
 
     fun freeCell() {
-        val stepR = 0.30f
-        val heightInCards = 1.16f + 3 * stepR + 1f
-        cardW = minOf(w / 9.3f, h / (heightInCards * 1.4f))
-        val xs = row(8, 0.16f)
-        centred(cardH * heightInCards) {
-            // Four Free Cells (one in use), four Foundations
+        // 2 Free Cells (1 occupied, 1 open brass) + 2 Foundations on top; 4 bold open face-up cascades below
+        val stepR = 0.34f
+        val totalWInCards = 4.54f
+        val totalHInCards = 2.46f
+        cardW = minOf(safeW / totalWInCards, safeH / (totalHInCards * 1.38f))
+        val xs = row(4, 0.18f)
+        centred(cardH * totalHInCards) {
             slot(xs[0], 0f)
             face(xs[1], 0f, mini("7♦"))
-            slot(xs[2], 0f)
-            slot(xs[3], 0f)
-            face(xs[4], 0f, mini("A♠"))
-            face(xs[5], 0f, mini("2♥"), glow = HintGlow)
-            slot(xs[6], 0f, "A")
-            slot(xs[7], 0f, "A")
-            // All 52 face-up: deep open cascades
-            val tabTop = cardH * 1.16f
+            face(xs[2], 0f, mini("A♠"))
+            face(xs[3], 0f, mini("2♥"), glow = BrassGoldBright)
+
+            val tabTop = cardH * 1.12f
             val cols = listOf(
-                listOf("9♣", "K♥", "8♦", "Q♣"), listOf("4♠", "J♦", "10♣", "6♦"), listOf("Q♠", "3♦", "6♥", "5♠"),
-                listOf("5♣", "9♥", "8♠", "J♥"), listOf("2♣", "Q♥", "J♠", "10♦"), listOf("7♥", "4♦", "3♣", "K♠"),
-                listOf("10♠", "6♠", "5♥", "4♣"), listOf("K♣", "8♥", "7♣", "9♦")
+                listOf("K♣", "Q♦"),
+                listOf("J♠", "10♥"),
+                listOf("9♣", "8♦"),
+                listOf("Q♠", "J♥")
             )
-            cols.forEachIndexed { c, cards -> cards.forEachIndexed { i, code -> face(xs[c], tabTop + i * cardH * stepR, mini(code)) } }
+            cols.forEachIndexed { c, cards ->
+                cards.forEachIndexed { i, code ->
+                    face(xs[c], tabTop + i * cardH * stepR, mini(code))
+                }
+            }
         }
     }
 
     fun pyramid() {
-        val rowStepR = 0.47f
-        val heightInCards = 4 * rowStepR + 1f
-        cardW = minOf(w / 7.6f, h / (heightInCards * 1.4f))
+        // Bold 3-row overlapping pyramid (6 large readable cards) with glowing 7+6=13 pair + Stock/Waste on right
+        val rowStepR = 0.48f
+        val totalWInCards = 4.62f
+        val totalHInCards = 2.10f
+        cardW = minOf(safeW / totalWInCards, safeH / (totalHInCards * 1.38f))
+        val startX = (w - cardW * totalWInCards) / 2f
+        val pyrCx = startX + cardW * 1.64f
         val rows = listOf(
-            listOf("6♣"),
-            listOf("9♥", "K♠"),
-            listOf("2♦", "J♣", "4♥"),
-            listOf("Q♠", "8♦", "3♣", "10♥"),
-            listOf("5♠", "7♦", "A♣", "6♥", "9♠")
+            listOf("K♠"),
+            listOf("Q♥", "J♣"),
+            listOf("7♦", "A♠", "6♥")
         )
-        val pyramidCx = w * 0.40f
-        centred(cardH * heightInCards) {
+        centred(cardH * totalHInCards) {
             rows.forEachIndexed { r, cards ->
-                val xs = row(cards.size, 0.12f, pyramidCx)
+                val xs = row(cards.size, 0.14f, pyrCx)
                 cards.forEachIndexed { c, code ->
-                    // A 7 and a 6 on the open base row add up to 13: shown as the pair to play
-                    val glow = if (r == 4 && (code == "7♦" || code == "6♥")) HintGlow else null
-                    face(xs[c], r * cardH * rowStepR, mini(code), glow = glow)
+                    val glow = if (r == 2 && (code == "7♦" || code == "6♥")) HintGlow else null
+                    face(xs[c], cardH * 0.07f + r * cardH * rowStepR, mini(code), glow = glow)
                 }
             }
-            // Stock and Waste off to the side
-            val sideX = w * 0.87f - cardW / 2
-            deck(sideX, cardH * 0.1f)
-            face(sideX, cardH * 1.3f, mini("K♦"))
+            val sideX = startX + cardW * 3.62f
+            deck(sideX, 0f, depth = 3)
+            face(sideX, cardH * 1.10f, mini("9♦"))
         }
     }
 
     fun triPeaks() {
-        val rowStepR = 0.42f
-        val heightInCards = 3 * rowStepR + 1f + 0.12f + 1f
-        cardW = minOf(w / 10.4f, h / (heightInCards * 1.4f))
-        val step = cardW * 1.0f
-        val baseCards = listOf("4♣", "9♦", "J♠", "3♥", "8♣", "Q♦", "6♠", "10♥", "2♣", "7♦")
-        val rowsX = listOf(
-            listOf(1.5f, 4.5f, 7.5f),
-            listOf(1f, 2f, 4f, 5f, 7f, 8f),
-            listOf(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f, 8.5f)
-        )
-        fun xAt(p: Float) = w / 2 + (p - 4.5f) * step - cardW / 2
-        centred(cardH * heightInCards) {
-            // Three peaks of face-down cards on a face-up bottom row
-            rowsX.forEachIndexed { r, positions -> positions.forEach { p -> back(xAt(p), r * cardH * rowStepR) } }
+        // Three bold triangular peaks resting on 6 large face-up base cards, with Stock & glowing 9♠ active card below
+        val rowStepR = 0.44f
+        val stepRatio = 0.92f
+        val totalWInCards = 5 * stepRatio + 1f
+        val totalHInCards = rowStepR + 1f + 0.14f + 1f
+        cardW = minOf(safeW / totalWInCards, safeH / (totalHInCards * 1.38f))
+        val step = cardW * stepRatio
+        val startX = (w - cardW * totalWInCards) / 2f
+        fun xAt(slot: Float) = startX + slot * step
+
+        val baseCards = listOf("4♣", "8♠", "Q♦", "10♥", "3♣", "7♦")
+        centred(cardH * totalHInCards) {
+            // Three face-down peak apex cards
+            listOf(0.5f, 2.5f, 4.5f).forEach { p -> back(xAt(p), 0f) }
+            // Six readable base cards (8♠ and 10♥ glow as ±1 matches to the Active 9♠)
             baseCards.forEachIndexed { i, code ->
-                // 8 and 10 are one away from the Active 9: playable, so they glow
-                val glow = if (code == "8♣" || code == "10♥") HintGlow else null
-                face(xAt(i.toFloat()), 3 * cardH * rowStepR, mini(code), glow = glow)
+                val glow = if (code == "8♠" || code == "10♥") HintGlow else null
+                face(xAt(i.toFloat()), cardH * rowStepR, mini(code), glow = glow)
             }
-            // Stock and the Active Card below
-            val belowY = 3 * cardH * rowStepR + cardH * 1.12f
-            deck(w / 2 - cardW * 1.8f, belowY)
-            face(w / 2 + cardW * 0.5f, belowY, mini("9♠"), glow = BrassGoldBright)
+            val belowY = cardH * (rowStepR + 1.14f)
+            deck(w / 2f - cardW * 1.35f, belowY, depth = 3)
+            face(w / 2f + cardW * 0.35f, belowY, mini("9♠"), glow = BrassGoldBright)
         }
     }
 
     fun yukon() {
-        val hiddenStepR = 0.12f
-        val faceStepR = 0.27f
-        val heightInCards = 3 * hiddenStepR + 3 * faceStepR + 1f + 0.15f
-        cardW = minOf(w / 7.1f, h / (heightInCards * 1.4f))
-        val xs = row(6, 0.18f)
+        // Mixed hidden/open tableau columns with Yukon's signature lifted 3-card fan tilted mid-move
+        val hiddenStepR = 0.16f
+        val faceStepR = 0.35f
+        val totalWInCards = 4.54f
+        val totalHInCards = 2.02f
+        cardW = minOf(safeW / totalWInCards, safeH / (totalHInCards * 1.38f))
+        val xs = row(4, 0.18f)
         val cols = listOf(
-            0 to listOf("K♥", "Q♣"), 1 to listOf("9♣", "8♥", "4♠"), 2 to listOf("J♦", "10♠", "6♣"),
-            3 to listOf("Q♣", "J♥", "10♣"), 2 to listOf("7♦", "3♠", "2♥"), 3 to listOf("8♠", "5♦", "Q♠")
+            0 to listOf("K♥", "Q♣"),
+            1 to listOf("J♦", "10♠"),
+            2 to listOf("8♠", "5♦"),
+            2 to listOf("Q♠", "J♥")
         )
-        centred(cardH * heightInCards) {
+        centred(cardH * totalHInCards) {
             cols.forEachIndexed { c, (hidden, cards) ->
                 var y = 0f
                 repeat(hidden) { back(xs[c], y); y += cardH * hiddenStepR }
                 cards.forEach { code -> face(xs[c], y, mini(code)); y += cardH * faceStepR }
             }
-            // A whole group lifted at once (Yukon's trick): 9♦ with everything on it, mid-flight
-            val lx = (xs[2] + xs[3]) / 2 + cardW * 0.15f
-            val ly = cardH * 0.55f
+            // Lifted 3-card stack angled mid-flight across the center-right
+            val lx = (xs[1] + xs[2]) / 2f + cardW * 0.16f
+            val ly = cardH * 0.24f
             listOf("9♦", "8♣", "7♥").forEachIndexed { i, code ->
-                face(lx, ly + i * cardH * faceStepR, mini(code), glow = if (i == 0) HintGlow else null, lifted = true, angle = -7f)
+                face(
+                    x = lx,
+                    y = ly + i * cardH * 0.32f,
+                    card = mini(code),
+                    glow = if (i == 0) HintGlow else null,
+                    lifted = true,
+                    angle = -7f
+                )
             }
         }
     }
 
     fun acesUp() {
-        val stepR = 0.27f
-        val heightInCards = 2 * stepR + 1f
-        cardW = minOf(w / 6.9f, h / (heightInCards * 1.4f))
-        val xs = row(4, 0.28f, w * 0.40f)
-        val piles = listOf(listOf("A♠"), listOf("9♥", "A♥"), listOf("A♦"), listOf("Q♣", "5♣", "A♣"))
-        centred(cardH * heightInCards) {
+        // Four bold piles crowned with the four triumphant glowing Aces + Stock waiting on the right
+        val stepR = 0.34f
+        val totalWInCards = 5.66f
+        val totalHInCards = 2 * stepR + 1f
+        cardW = minOf(safeW / totalWInCards, safeH / (totalHInCards * 1.38f))
+        val startX = (w - cardW * totalWInCards) / 2f
+        val piles = listOf(
+            listOf("A♠"),
+            listOf("9♥", "A♥"),
+            listOf("A♦"),
+            listOf("Q♣", "5♣", "A♣")
+        )
+        centred(cardH * totalHInCards) {
             piles.forEachIndexed { p, cards ->
+                val px = startX + p * cardW * 1.12f
                 cards.forEachIndexed { i, code ->
-                    face(xs[p], i * cardH * stepR, mini(code), glow = if (i == cards.lastIndex) BrassGoldBright else null)
+                    val isAce = i == cards.lastIndex
+                    face(px, i * cardH * stepR, mini(code), glow = if (isAce) BrassGoldBright else null)
                 }
             }
-            // The Stock waiting to deal four more
-            deck(w * 0.89f - cardW / 2, cardH * 0.25f, depth = 4)
+            val stockX = startX + cardW * 4.66f
+            deck(stockX, cardH * 0.34f, depth = 4)
         }
     }
 }
