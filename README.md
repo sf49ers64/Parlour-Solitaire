@@ -28,7 +28,7 @@ Every game has its full rules built into the app.
 - **Auto-complete.** Once a game is won in all but name, finish it with one tap.
 - **Knows when a deal is dead.** If no moves can still help, the game says so instead of letting you cycle the deck forever.
 - **Parlour mentors.** Capt. Redbeard, Lady Evelyn or Prof. Barnaby cheer you on, react to your play and deliver the hints.
-- **Original soundtrack.** Seven pieces, from the Grand Parlour Overture to Brass Lamp Swing. Shuffle them or pin a favourite.
+- **Original soundtrack.** The Grand Parlour Overture plays on the menus; during a game, ten gameplay songs play in random order with smooth fade transitions and no back-to-back repeats.
 - **Make it yours.** Four table finishes (Emerald Baize, Crimson Velvet, Admiralty Navy, Walnut Study), a four-colour deck option, haptics, and separate music and sound-effect controls.
 - **No ads, no account, no internet needed.**
 
@@ -69,6 +69,12 @@ Releases are built and published automatically by GitHub Actions:
 About five minutes later, a release called `v<versionName>` appears with the signed APK attached. Pushes that don't change the version are skipped. You can also start a build from the **Actions** tab with **Run workflow**.
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
+
+## What's new in 9.8
+
+- Added four new gameplay tracks — *Conservatory Prelude*, *Mahogany Serenade*, *Teatime Gavotte*, and *Rainy Window Jazz* — expanding the gameplay soundtrack to ten songs.
+- Smooth equal-power fade-out and fade-in transitions between gameplay songs, between the main menu and the card table, and when muting, pausing, or resuming.
+- Simplified Table music settings to a toggle and volume slider; gameplay music now always randomizes continuously across all ten tracks without back-to-back repeats while keeping the Grand Parlour Overture on the main menu.
 
 ## What's new in 9.7
 

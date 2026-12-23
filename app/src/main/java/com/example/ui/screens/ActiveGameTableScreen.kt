@@ -866,7 +866,7 @@ private fun QuickTableSetupSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (settings.musicShuffleEnabled) "Now Playing (Shuffle)" else "Now Playing",
+                            text = "Now Playing",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -878,17 +878,15 @@ private fun QuickTableSetupSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (settings.musicShuffleEnabled) {
-                        IconButton(
-                            onClick = onSkipTrack,
-                            modifier = Modifier.testTag("quick_setup_next_track_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = "Next randomized song",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                    IconButton(
+                        onClick = onSkipTrack,
+                        modifier = Modifier.testTag("quick_setup_next_track_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = "Next randomized song",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }

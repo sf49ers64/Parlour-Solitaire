@@ -129,8 +129,6 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
                 soundEngine.updateSettings(
                     sfxEnabled = settings.sfxEnabled,
                     musicEnabled = settings.musicEnabled,
-                    shuffleEnabled = settings.musicShuffleEnabled,
-                    pinnedTrack = settings.musicTrack,
                     volume = settings.musicVolume
                 )
             }
@@ -210,14 +208,6 @@ class ParlorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setMusicEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setMusicEnabled(enabled) }
-    }
-
-    fun setMusicShuffleEnabled(enabled: Boolean) {
-        viewModelScope.launch { preferencesRepository.setMusicShuffleEnabled(enabled) }
-    }
-
-    fun setMusicTrack(track: ParlorMusicTrack) {
-        viewModelScope.launch { preferencesRepository.setMusicTrack(track) }
     }
 
     fun skipToNextGameplayTrack() {
