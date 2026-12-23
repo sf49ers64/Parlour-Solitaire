@@ -175,20 +175,18 @@ fun GameCabinetCard(
                     .fillMaxWidth()
                     .height(112.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(tableFinish.feltTop, tableFinish.feltBottom)
-                        )
-                    )
+                    .background(ParlorEspresso)
                     .border(
                         1.5.dp,
-                        tableFinish.brassTrim.copy(alpha = 0.55f),
+                        tableFinish.brassTrim.copy(alpha = 0.65f),
                         RoundedCornerShape(14.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                MiniCardGameEmblemCanvas(
-                    game = game,
+                Image(
+                    painter = painterResource(id = game.thumbnailRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
 

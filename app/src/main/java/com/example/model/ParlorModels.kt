@@ -10,7 +10,8 @@ enum class CardGameType(
     val tagline: String,
     val category: String,
     val estimatedMinutes: String,
-    val deckDescriptor: String
+    val deckDescriptor: String,
+    @DrawableRes val thumbnailRes: Int
 ) {
     KLONDIKE(
         id = "klondike",
@@ -19,7 +20,8 @@ enum class CardGameType(
         tagline = "Stack alternating colors, uncover hidden cards & build A–K",
         category = "Grand Patience",
         estimatedMinutes = "4–7 min",
-        deckDescriptor = "7 Columns · Draw 1/3"
+        deckDescriptor = "7 Columns · Draw 1/3",
+        thumbnailRes = R.drawable.img_thumb_klondike
     ),
     FREECELL(
         id = "freecell",
@@ -28,7 +30,8 @@ enum class CardGameType(
         tagline = "All 52 cards face-up—use 4 brass cells to untangle cascades",
         category = "Pure Tactics",
         estimatedMinutes = "5–9 min",
-        deckDescriptor = "4 Cells · Open Deck"
+        deckDescriptor = "4 Cells · Open Deck",
+        thumbnailRes = R.drawable.img_thumb_freecell
     ),
     PYRAMID(
         id = "pyramid",
@@ -37,7 +40,8 @@ enum class CardGameType(
         tagline = "Clear Kings solo and match exposed pairs adding up to 13",
         category = "Pairing Puzzle",
         estimatedMinutes = "3–5 min",
-        deckDescriptor = "28-Card Pyramid"
+        deckDescriptor = "28-Card Pyramid",
+        thumbnailRes = R.drawable.img_thumb_pyramid
     ),
     TRIPEAKS(
         id = "tripeaks",
@@ -46,7 +50,8 @@ enum class CardGameType(
         tagline = "Chain cards one rank up or down to clear all three peaks",
         category = "Streak Solitaire",
         estimatedMinutes = "2–4 min",
-        deckDescriptor = "3 Peaks · Streaks"
+        deckDescriptor = "3 Peaks · Streaks",
+        thumbnailRes = R.drawable.img_thumb_tripeaks
     ),
     YUKON(
         id = "yukon",
@@ -55,7 +60,8 @@ enum class CardGameType(
         tagline = "Lift any face-up card with its whole stack—no stock needed",
         category = "Bold Patience",
         estimatedMinutes = "5–8 min",
-        deckDescriptor = "52 Cards · Free Lifts"
+        deckDescriptor = "52 Cards · Free Lifts",
+        thumbnailRes = R.drawable.img_thumb_yukon
     ),
     ACES_UP(
         id = "aces_up",
@@ -64,7 +70,8 @@ enum class CardGameType(
         tagline = "Discard lower matching suits until only the four Aces stand",
         category = "Fast Classic",
         estimatedMinutes = "2–4 min",
-        deckDescriptor = "4 Piles · Aces High"
+        deckDescriptor = "4 Piles · Aces High",
+        thumbnailRes = R.drawable.img_thumb_aces_up
     )
 }
 

@@ -70,6 +70,10 @@ About five minutes later, a release called `v<versionName>` appears with the sig
 
 The workflow signs the APK with the key stored in the `DEBUG_KEYSTORE_BASE64` repository secret, so releases install as updates over existing copies.
 
+## What's new in 9.7
+
+- Replaced the Solitaire Cabinet thumbnails with six custom lamp-lit parlour card-table illustrations (Klondike, FreeCell, Pyramid, TriPeaks, Yukon, and Aces Up) matching the main menu banner.
+
 ## What's new in 9.6
 
 - Redesigned all six Solitaire Cabinet game thumbnails into larger, crisper zoomed-in parlour card vignettes with warm brass-lamp lighting and soft shadows that adapt to your chosen table felt.
