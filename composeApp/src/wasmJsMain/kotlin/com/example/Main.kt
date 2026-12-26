@@ -42,6 +42,98 @@ private fun jsAddUnlockListeners(onUnlock: () -> Unit): Unit = js(
     """
 )
 
+/**
+ * Prevents stylus (S-Pen) hover/tap gestures from shifting or scrolling the browser viewport:
+ * - Injects touch-action: none and overscroll-behavior: none inside Compose's Shadow DOM.
+ * - Cancels default browser gestures (hover-scroll, drag-scroll, text selection, double-tap zoom)
+ *   for pen pointer events in bubble phase after Compose has processed them.
+ * - Keeps outer window scroll pinned at (0, 0).
+ */
+private fun jsInstallStylusViewportGuards(): Unit = js(
+    """
+    (() => {
+        const injectIntoShadow = (shadow) => {
+            if (!shadow || shadow.getElementById('parlor-stylus-guard-style')) return;
+            const style = document.createElement('style');
+            style.id = 'parlor-stylus-guard-style';
+            style.textContent = `
+                :host, *, canvas {
+                    touch-action: none !important;
+                    overscroll-behavior: none !important;
+                    -webkit-user-select: none !important;
+                    user-select: none !important;
+                    -webkit-touch-callout: none !important;
+                    -webkit-tap-highlight-color: transparent !important;
+                }
+            `;
+            shadow.appendChild(style);
+        };
+
+        const hardenCanvas = (scope) => {
+            if (!scope || !scope.querySelectorAll) return;
+            const canvases = scope.querySelectorAll('canvas');
+            for (let i = 0; i < canvases.length; i++) {
+                canvases[i].draggable = false;
+                canvases[i].style.setProperty('touch-action', 'none', 'important');
+                canvases[i].style.setProperty('overscroll-behavior', 'none', 'important');
+            }
+        };
+
+        const applyShadowStyles = () => {
+            const root = document.getElementById('compose-root');
+            if (!root) return false;
+            let found = false;
+            hardenCanvas(root);
+            if (root.shadowRoot) {
+                injectIntoShadow(root.shadowRoot);
+                hardenCanvas(root.shadowRoot);
+                found = true;
+            }
+            const nodes = root.querySelectorAll('*');
+            for (let i = 0; i < nodes.length; i++) {
+                if (nodes[i].shadowRoot) {
+                    injectIntoShadow(nodes[i].shadowRoot);
+                    hardenCanvas(nodes[i].shadowRoot);
+                    found = true;
+                }
+            }
+            return found || root.querySelector('canvas') !== null;
+        };
+
+        if (!applyShadowStyles()) {
+            let tries = 0;
+            const timer = setInterval(() => {
+                if (applyShadowStyles() || ++tries > 30) {
+                    clearInterval(timer);
+                }
+            }, 100);
+        }
+        setTimeout(applyShadowStyles, 500);
+
+        const preventPenDefault = (e) => {
+            if (e.pointerType === 'pen' && e.cancelable) {
+                e.preventDefault();
+            }
+        };
+        const root = document.getElementById('compose-root') || window;
+        root.addEventListener('pointerdown', preventPenDefault, { passive: false });
+        root.addEventListener('pointermove', preventPenDefault, { passive: false });
+        root.addEventListener('pointerup', preventPenDefault, { passive: false });
+        root.addEventListener('dragstart', (e) => {
+            if (e.cancelable) e.preventDefault();
+        }, { passive: false });
+        root.addEventListener('touchmove', (e) => {
+            if (e.cancelable) e.preventDefault();
+        }, { passive: false });
+        window.addEventListener('scroll', () => {
+            if (window.scrollX !== 0 || window.scrollY !== 0) {
+                window.scrollTo(0, 0);
+            }
+        }, { passive: true });
+    })()
+    """
+)
+
 fun main() {
     val settingsStore = BrowserSettingsStore()
     val soundEngine = WebParlorSoundEngine()
@@ -59,6 +151,7 @@ fun main() {
 
     ComposeViewport(viewportContainerId = "compose-root") {
         LaunchedEffect(Unit) {
+            jsInstallStylusViewportGuards()
             jsHideLoader()
         }
         ParlorClassicsApp(viewModel = viewModel)
