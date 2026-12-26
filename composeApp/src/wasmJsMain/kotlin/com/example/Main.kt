@@ -110,6 +110,32 @@ private fun jsInstallStylusViewportGuards(): Unit = js(
         }
         setTimeout(applyShadowStyles, 500);
 
+        // Compose Multiplatform Web 1.13 routes all non-'mouse' pointer events (including 'pen')
+        // through its Touch branch, where pointermove always sets pressed = true. A hovering S-Pen
+        // fires pointermove without pointerdown, causing Compose to drag/scroll the screen on hover.
+        // Track active pen contacts and drop hovering pen pointermoves in capture phase before
+        // Compose receives them, while letting real pen taps and drags pass through normally.
+        const activePenIds = new Set();
+        window.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'pen') {
+                activePenIds.add(e.pointerId);
+            }
+        }, { capture: true, passive: true });
+        window.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'pen' && !activePenIds.has(e.pointerId)) {
+                e.stopImmediatePropagation();
+                if (e.cancelable) e.preventDefault();
+            }
+        }, { capture: true, passive: false });
+        const clearPenId = (e) => {
+            if (e.pointerType === 'pen') {
+                activePenIds.delete(e.pointerId);
+            }
+        };
+        window.addEventListener('pointerup', clearPenId, { capture: true, passive: true });
+        window.addEventListener('pointercancel', clearPenId, { capture: true, passive: true });
+        window.addEventListener('blur', () => activePenIds.clear(), { passive: true });
+
         const preventPenDefault = (e) => {
             if (e.pointerType === 'pen' && e.cancelable) {
                 e.preventDefault();
