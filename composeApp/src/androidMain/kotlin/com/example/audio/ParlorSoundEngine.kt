@@ -1,0 +1,551 @@
+package com.example.audio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.MediaPlayer
+import androidx.annotation.RawRes
+import com.example.shared.R
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+@RawRes
+private fun ParlorMusicTrack.androidRawResId(): Int = when (this) {
+    ParlorMusicTrack.GRAND_OVERTURE -> R.raw.music_menu_grand_overture
+    ParlorMusicTrack.EVENING_WALTZ -> R.raw.music_game_01_evening_waltz
+    ParlorMusicTrack.FIRESIDE_PARLOR -> R.raw.music_game_02_fireside_ragtime
+    ParlorMusicTrack.VELVET_NOCTURNE -> R.raw.music_game_03_velvet_nocturne
+    ParlorMusicTrack.EMERALD_BOSSA -> R.raw.music_game_04_emerald_bossa
+    ParlorMusicTrack.CANDLELIGHT_MINUET -> R.raw.music_game_05_candlelight_minuet
+    ParlorMusicTrack.BRASS_LAMP_SWING -> R.raw.music_game_06_brass_lamp_swing
+    ParlorMusicTrack.CONSERVATORY_PRELUDE -> R.raw.music_game_07_conservatory_prelude
+    ParlorMusicTrack.MAHOGANY_SERENADE -> R.raw.music_game_08_mahogany_serenade
+    ParlorMusicTrack.TEATIME_GAVOTTE -> R.raw.music_game_09_teatime_gavotte
+    ParlorMusicTrack.RAINY_WINDOW_JAZZ -> R.raw.music_game_10_rainy_window_jazz
+}
+
+/**
+ * Android audio engine for Parlour - Solitaire:
+ * - Plays the dedicated Grand Parlour Overture on the Main Menu.
+ * - Continuously randomizes across all 10 gameplay tracks from bundled stereo OGG Vorbis assets
+ *   in res/raw/, smoothly fading out near the end of each song and fading in the next.
+ * - Synthesizes crisp tactile cardstock SFX (shuffles, deals, flips, snaps, chimes) via AudioTrack.
+ */
+class ParlorSoundEngine(context: Context) : ParlorAudioEngine {
+    companion object {
+        private const val FADE_STEP_MS = 40L
+        private const val TRACK_END_LEAD_MS = 2400L
+        private const val TRACK_END_FADE_OUT_MS = 2100L
+        private const val TRACK_BREATH_MS = 350L
+        private const val TRACK_FADE_IN_MS = 1200L
+        private const val SCENE_FADE_OUT_MS = 550L
+        private const val SCENE_BREATH_MS = 120L
+        private const val SCENE_FADE_IN_MS = 850L
+        private const val RESUME_FADE_IN_MS = 450L
+        private const val STOP_FADE_OUT_MS = 220L
+    }
+
+    private val appContext = context.applicationContext
+    private val sampleRate = ParlorSfxSynthesizer.SAMPLE_RATE
+    private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val sfxSlots = kotlinx.coroutines.sync.Semaphore(6)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val musicDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    @Volatile
+    private var sfxEnabled: Boolean = true
+    @Volatile
+    private var musicEnabled: Boolean = true
+    @Volatile
+    private var musicVolume: Float = 0.45f
+    @Volatile
+    private var activeFadeGain: Float = 1f
+    @Volatile
+    private var currentScene: ParlorMusicScene = ParlorMusicScene.MAIN_MENU
+    @Volatile
+    private var appInForeground: Boolean = true
+
+    private val _nowPlayingTrack = MutableStateFlow(ParlorMusicTrack.GRAND_OVERTURE)
+    override val nowPlayingTrack: StateFlow<ParlorMusicTrack> = _nowPlayingTrack.asStateFlow()
+
+    private val shuffleBag = GameplayShuffleBag()
+    private var activeTrack: ParlorMusicTrack? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var transitionJob: Job? = null
+    private var endWatcherJob: Job? = null
+    private var playbackGeneration: Long = 0L
+    private val sfxCache = HashMap<ParlorSfx, ShortArray>()
+    private val lock = Any()
+
+    init {
+        engineScope.launch {
+            ParlorSfx.entries.forEach { sfx ->
+                synchronized(sfxCache) {
+                    if (!sfxCache.containsKey(sfx)) {
+                        sfxCache[sfx] = ParlorSfxSynthesizer.synthesizePcm16(sfx)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun updateSettings(
+        sfxEnabled: Boolean,
+        musicEnabled: Boolean,
+        volume: Float
+    ) {
+        val musicToggled = this.musicEnabled != musicEnabled
+
+        this.sfxEnabled = sfxEnabled
+        this.musicEnabled = musicEnabled
+        this.musicVolume = volume.coerceIn(0f, 1f)
+
+        synchronized(lock) {
+            val effective = this.musicVolume * activeFadeGain
+            runCatching { mediaPlayer?.setVolume(effective, effective) }
+        }
+
+        if (!musicEnabled || !appInForeground) {
+            val hasPlayer = synchronized(lock) { mediaPlayer != null }
+            if (musicToggled || hasPlayer) {
+                launchMusicControl { generation -> fadeOutAndStop(generation, STOP_FADE_OUT_MS) }
+            }
+            return
+        }
+
+        val needsTrackSwitch = synchronized(lock) {
+            when (currentScene) {
+                ParlorMusicScene.MAIN_MENU -> musicToggled || mediaPlayer == null || activeTrack != ParlorMusicTrack.GRAND_OVERTURE
+                ParlorMusicScene.GAMEPLAY -> musicToggled || mediaPlayer == null
+            }
+        }
+
+        if (needsTrackSwitch) {
+            launchMusicControl { generation ->
+                transitionToCurrentScene(
+                    generation = generation,
+                    forceNextShuffle = false,
+                    fadeOutMs = if (musicToggled) 0L else SCENE_FADE_OUT_MS,
+                    breathMs = 0L,
+                    fadeInMs = RESUME_FADE_IN_MS
+                )
+            }
+        }
+    }
+
+    override fun setScene(scene: ParlorMusicScene, pickFreshGameplayTrack: Boolean) {
+        val sceneChanged = currentScene != scene
+        currentScene = scene
+        if (!musicEnabled || !appInForeground) return
+
+        if (sceneChanged || (scene == ParlorMusicScene.GAMEPLAY && pickFreshGameplayTrack)) {
+            launchMusicControl { generation ->
+                transitionToCurrentScene(
+                    generation = generation,
+                    forceNextShuffle = true,
+                    fadeOutMs = SCENE_FADE_OUT_MS,
+                    breathMs = SCENE_BREATH_MS,
+                    fadeInMs = SCENE_FADE_IN_MS
+                )
+            }
+        }
+    }
+
+    override fun skipToNextGameplayTrack() {
+        if (currentScene != ParlorMusicScene.GAMEPLAY || !musicEnabled || !appInForeground) return
+        launchMusicControl { generation ->
+            transitionToCurrentScene(
+                generation = generation,
+                forceNextShuffle = true,
+                fadeOutMs = SCENE_FADE_OUT_MS,
+                breathMs = SCENE_BREATH_MS,
+                fadeInMs = SCENE_FADE_IN_MS
+            )
+        }
+    }
+
+    override fun onForegroundChanged(inForeground: Boolean) {
+        appInForeground = inForeground
+        launchMusicControl { generation ->
+            val foreground = appInForeground
+            if (foreground && musicEnabled) {
+                val resumedPlayer = synchronized(lock) {
+                    val mp = mediaPlayer
+                    val wanted = when (currentScene) {
+                        ParlorMusicScene.MAIN_MENU -> activeTrack == ParlorMusicTrack.GRAND_OVERTURE
+                        ParlorMusicScene.GAMEPLAY -> activeTrack?.let { !it.isMenuOnly } == true
+                    }
+                    if (mp != null && wanted) {
+                        activeFadeGain = 0f
+                        if (runCatching { mp.setVolume(0f, 0f); mp.start() }.isSuccess) mp else null
+                    } else null
+                }
+                if (resumedPlayer != null) {
+                    if (currentScene == ParlorMusicScene.GAMEPLAY) {
+                        startTrackEndWatcher(resumedPlayer, generation)
+                    }
+                    fadeInActivePlayer(resumedPlayer, generation, RESUME_FADE_IN_MS)
+                } else {
+                    transitionToCurrentScene(
+                        generation = generation,
+                        forceNextShuffle = false,
+                        fadeOutMs = 0L,
+                        breathMs = 0L,
+                        fadeInMs = RESUME_FADE_IN_MS
+                    )
+                }
+            } else if (!foreground) {
+                synchronized(lock) {
+                    runCatching { mediaPlayer?.takeIf { it.isPlaying }?.pause() }
+                }
+            } else {
+                stopMusicInternal()
+            }
+        }
+    }
+
+    override fun playSfx(sfx: ParlorSfx) {
+        if (!sfxEnabled) return
+        engineScope.launch(Dispatchers.IO) {
+            if (!sfxSlots.tryAcquire()) return@launch
+            try {
+                val pcm = synchronized(sfxCache) {
+                    sfxCache.getOrPut(sfx) { ParlorSfxSynthesizer.synthesizePcm16(sfx) }
+                }
+                playOneShotPcm(pcm, volume = 0.84f)
+            } finally {
+                sfxSlots.release()
+            }
+        }
+    }
+
+    override fun release() {
+        synchronized(lock) {
+            playbackGeneration++
+            transitionJob?.cancel()
+            endWatcherJob?.cancel()
+        }
+        engineScope.cancel()
+        stopMusicInternal()
+    }
+
+    private fun launchMusicControl(block: suspend (generation: Long) -> Unit) {
+        val generation: Long
+        synchronized(lock) {
+            playbackGeneration++
+            generation = playbackGeneration
+            transitionJob?.cancel()
+            endWatcherJob?.cancel()
+            transitionJob = engineScope.launch(musicDispatcher) {
+                block(generation)
+            }
+        }
+    }
+
+    private fun isCurrentGeneration(generation: Long): Boolean = synchronized(lock) {
+        generation == playbackGeneration
+    }
+
+    private fun nextShuffledGameplayTrack(): ParlorMusicTrack {
+        synchronized(lock) {
+            return shuffleBag.next()
+        }
+    }
+
+    private suspend fun fadeOutAndStop(generation: Long, fadeOutMs: Long) {
+        val outgoing = synchronized(lock) { mediaPlayer }
+        if (outgoing != null && fadeOutMs > 0L) {
+            fadeOutPlayer(outgoing, fadeOutMs, generation)
+        }
+        if (isCurrentGeneration(generation)) {
+            stopMusicInternal()
+        }
+    }
+
+    private suspend fun fadeOutPlayer(player: MediaPlayer, durationMs: Long, generation: Long? = null) {
+        val isPlaying = runCatching { player.isPlaying }.getOrDefault(false)
+        if (!isPlaying || durationMs <= 0L) return
+
+        val startGain = activeFadeGain.coerceIn(0f, 1f)
+        val steps = (durationMs / FADE_STEP_MS).toInt().coerceAtLeast(1)
+        for (step in 1..steps) {
+            if (generation != null && !isCurrentGeneration(generation)) return
+            val gain = startGain * MusicFadeCurves.fadeOutGain(step.toFloat() / steps.toFloat())
+            val effective = musicVolume * gain
+            val ok = synchronized(lock) {
+                if (mediaPlayer !== player) return@synchronized false
+                activeFadeGain = gain
+                runCatching { player.setVolume(effective, effective) }.isSuccess
+            }
+            if (!ok) return
+            delay(FADE_STEP_MS)
+        }
+    }
+
+    private suspend fun fadeInActivePlayer(player: MediaPlayer, generation: Long, durationMs: Long) {
+        if (durationMs <= 0L) {
+            synchronized(lock) {
+                if (mediaPlayer === player && generation == playbackGeneration) {
+                    activeFadeGain = 1f
+                    runCatching { player.setVolume(musicVolume, musicVolume) }
+                }
+            }
+            return
+        }
+
+        val steps = (durationMs / FADE_STEP_MS).toInt().coerceAtLeast(1)
+        for (step in 1..steps) {
+            if (!isCurrentGeneration(generation) || !musicEnabled || !appInForeground) return
+            val gain = MusicFadeCurves.fadeInGain(step.toFloat() / steps.toFloat())
+            val effective = musicVolume * gain
+            val ok = synchronized(lock) {
+                if (mediaPlayer !== player || generation != playbackGeneration) return@synchronized false
+                activeFadeGain = gain
+                runCatching { player.setVolume(effective, effective) }.isSuccess
+            }
+            if (!ok) return
+            delay(FADE_STEP_MS)
+        }
+    }
+
+    private fun startTrackEndWatcher(player: MediaPlayer, generation: Long) {
+        synchronized(lock) {
+            if (generation != playbackGeneration) return
+            endWatcherJob?.cancel()
+            endWatcherJob = engineScope.launch(Dispatchers.Default) {
+                while (isActive && isCurrentGeneration(generation)) {
+                    val remainingMs = synchronized(lock) {
+                        if (mediaPlayer !== player ||
+                            !musicEnabled ||
+                            !appInForeground ||
+                            currentScene != ParlorMusicScene.GAMEPLAY
+                        ) {
+                            return@launch
+                        }
+                        runCatching {
+                            if (!player.isPlaying) Long.MAX_VALUE
+                            else {
+                                val duration = player.duration
+                                if (duration <= TRACK_END_LEAD_MS + 1000L) Long.MAX_VALUE
+                                else (duration - player.currentPosition).toLong()
+                            }
+                        }.getOrDefault(Long.MAX_VALUE)
+                    }
+
+                    if (remainingMs <= TRACK_END_LEAD_MS) {
+                        val fadeOutMs = (remainingMs - 150L).coerceIn(300L, TRACK_END_FADE_OUT_MS)
+                        launchMusicControl { nextGen ->
+                            transitionToCurrentScene(
+                                generation = nextGen,
+                                forceNextShuffle = true,
+                                fadeOutMs = fadeOutMs,
+                                breathMs = TRACK_BREATH_MS,
+                                fadeInMs = TRACK_FADE_IN_MS
+                            )
+                        }
+                        return@launch
+                    }
+
+                    val sleepMs = if (remainingMs == Long.MAX_VALUE) {
+                        500L
+                    } else {
+                        ((remainingMs - TRACK_END_LEAD_MS) / 2L).coerceIn(200L, 1800L)
+                    }
+                    delay(sleepMs)
+                }
+            }
+        }
+    }
+
+    private suspend fun transitionToCurrentScene(
+        generation: Long,
+        forceNextShuffle: Boolean,
+        fadeOutMs: Long,
+        breathMs: Long,
+        fadeInMs: Long
+    ) {
+        if (!isCurrentGeneration(generation)) return
+
+        val outgoing = synchronized(lock) { mediaPlayer }
+        if (outgoing != null && fadeOutMs > 0L) {
+            fadeOutPlayer(outgoing, fadeOutMs, generation)
+            if (!isCurrentGeneration(generation)) return
+        }
+
+        synchronized(lock) {
+            if (generation != playbackGeneration) return
+            releasePlayerLocked()
+        }
+
+        if (!musicEnabled || !appInForeground) return
+
+        if (breathMs > 0L) {
+            delay(breathMs)
+            if (!isCurrentGeneration(generation) || !musicEnabled || !appInForeground) return
+        }
+
+        val targetTrack: ParlorMusicTrack
+        val shouldLoop: Boolean
+
+        when (currentScene) {
+            ParlorMusicScene.MAIN_MENU -> {
+                targetTrack = ParlorMusicTrack.GRAND_OVERTURE
+                shouldLoop = true
+            }
+            ParlorMusicScene.GAMEPLAY -> {
+                val current = synchronized(lock) { activeTrack }
+                targetTrack = if (!forceNextShuffle && current != null && !current.isMenuOnly) {
+                    current
+                } else {
+                    nextShuffledGameplayTrack()
+                }
+                shouldLoop = false
+            }
+        }
+
+        val startedPlayer = playTrackInternal(
+            track = targetTrack,
+            loop = shouldLoop,
+            startMuted = fadeInMs > 0L,
+            generation = generation
+        ) ?: return
+
+        if (!shouldLoop && currentScene == ParlorMusicScene.GAMEPLAY) {
+            startTrackEndWatcher(startedPlayer, generation)
+        }
+
+        if (fadeInMs > 0L) {
+            fadeInActivePlayer(startedPlayer, generation, fadeInMs)
+        }
+    }
+
+    private fun playTrackInternal(
+        track: ParlorMusicTrack,
+        loop: Boolean,
+        startMuted: Boolean,
+        generation: Long
+    ): MediaPlayer? {
+        synchronized(lock) {
+            releasePlayerLocked()
+            if (!musicEnabled || !appInForeground || generation != playbackGeneration) return null
+
+            val player = MediaPlayer()
+            val initialGain = if (startMuted) 0f else 1f
+            val initialVol = musicVolume * initialGain
+            val prepared = runCatching {
+                player.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                appContext.resources.openRawResourceFd(track.androidRawResId()).use { afd ->
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                }
+                player.isLooping = loop
+                player.setVolume(initialVol, initialVol)
+                player.setOnCompletionListener { completed ->
+                    val shouldAdvance = synchronized(lock) {
+                        mediaPlayer === completed &&
+                            musicEnabled &&
+                            appInForeground &&
+                            currentScene == ParlorMusicScene.GAMEPLAY
+                    }
+                    if (shouldAdvance) {
+                        launchMusicControl { nextGen ->
+                            transitionToCurrentScene(
+                                generation = nextGen,
+                                forceNextShuffle = true,
+                                fadeOutMs = 0L,
+                                breathMs = TRACK_BREATH_MS,
+                                fadeInMs = TRACK_FADE_IN_MS
+                            )
+                        }
+                    }
+                }
+                player.prepare()
+                player.start()
+                true
+            }.getOrDefault(false)
+
+            return if (prepared) {
+                activeFadeGain = initialGain
+                mediaPlayer = player
+                activeTrack = track
+                _nowPlayingTrack.value = track
+                player
+            } else {
+                runCatching { player.release() }
+                null
+            }
+        }
+    }
+
+    private fun stopMusicInternal() {
+        synchronized(lock) {
+            releasePlayerLocked()
+            activeFadeGain = 1f
+        }
+    }
+
+    private fun releasePlayerLocked() {
+        mediaPlayer?.let { mp ->
+            runCatching { mp.setOnCompletionListener(null) }
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.reset() }
+            runCatching { mp.release() }
+        }
+        mediaPlayer = null
+    }
+
+    private fun playOneShotPcm(pcm: ShortArray, volume: Float) {
+        val byteSize = (pcm.size * 2).coerceAtLeast(
+            AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+        )
+        val track = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(byteSize)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        } catch (_: Throwable) {
+            return
+        }
+
+        try {
+            track.write(pcm, 0, pcm.size)
+            track.setVolume(volume)
+            track.play()
+            val durationMs = ((pcm.size.toLong() * 1000L) / sampleRate) + 45L
+            Thread.sleep(durationMs)
+        } catch (_: Throwable) {
+        } finally {
+            try {
+                track.stop()
+                track.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+}

@@ -49,15 +49,25 @@ Parlour - Solitaire was made with the help of AI, and I'd rather say so plainly:
 
 ## Building from source
 
-Built with Kotlin and Jetpack Compose. You'll need JDK 21 and the Android SDK (platform 36.1).
+Built with Kotlin and Compose Multiplatform (`:composeApp` shared module targeting Android and Kotlin/Wasm, plus the `:app` Android shell). You'll need JDK 21 and the Android SDK (platform 37).
+
+### Android
 
 ```sh
-./gradlew assembleDebug
+./gradlew :app:assembleDebug
 ```
 
 The APK lands in `app/build/outputs/apk/debug/`.
 
 The debug build is signed with `debug.keystore` in the project root, which isn't kept in this repository. Put your own there before building (Android Studio can create one, or use `keytool`).
+
+### Web (Browser / WebAssembly)
+
+```sh
+./gradlew :composeApp:wasmJsBrowserDistribution
+```
+
+The static web app lands in `composeApp/build/dist/wasmJs/productionExecutable/` and can be served from any static host (including **GitHub Pages** via `.github/workflows/pages.yml` once **Settings → Pages → Source** is set to **GitHub Actions**).
 
 ## Publishing a release
 

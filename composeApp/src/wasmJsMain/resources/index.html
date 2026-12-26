@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#140E0B" />
+    <meta name="description" content="Parlour - Solitaire: Six classic solitaire card games — Klondike, FreeCell, Yukon, Pyramid, TriPeaks, and Aces Up — right in your browser." />
+    <title>Parlour - Solitaire</title>
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #140E0B;
+            color: #F6EFE2;
+            font-family: Georgia, "Times New Roman", serif;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: none;
+        }
+        #compose-root {
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
+        }
+        #parlor-loader {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            background: radial-gradient(circle at 50% 35%, #1E4431 0%, #140E0B 72%);
+            z-index: 9999;
+            transition: opacity 0.35s ease;
+        }
+        #parlor-loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loader-emblem {
+            width: 76px;
+            height: 76px;
+            border-radius: 20px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+        .loader-title {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #F6EFE2;
+            margin: 0;
+        }
+        .loader-sub {
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 13px;
+            color: #C7B99E;
+            margin: 0;
+        }
+        .loader-bar {
+            width: 180px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(216, 171, 78, 0.2);
+            overflow: hidden;
+        }
+        .loader-bar::after {
+            content: "";
+            display: block;
+            width: 45%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #B88732, #E6BE68, #B88732);
+            animation: parlor-slide 1.2s ease-in-out infinite;
+        }
+        @keyframes parlor-slide {
+            0% { transform: translateX(-110%); }
+            100% { transform: translateX(260%); }
+        }
+    </style>
+</head>
+<body>
+    <div id="parlor-loader">
+        <img class="loader-emblem" src="favicon.png" alt="Parlour - Solitaire" />
+        <h1 class="loader-title">Parlour - Solitaire</h1>
+        <p class="loader-sub">Setting the baize table…</p>
+        <div class="loader-bar"></div>
+    </div>
+    <div id="compose-root"></div>
+    <script type="application/javascript" src="parlour-solitaire.js"></script>
+</body>
+</html>
