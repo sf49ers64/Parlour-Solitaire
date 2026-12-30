@@ -37,65 +37,77 @@ enum class ParlorMusicTrack(
         fileBaseName = "music_menu_grand_overture",
         isMenuOnly = true
     ),
-    EVENING_WALTZ(
-        id = "waltz",
-        displayName = "Evening Waltz",
-        subtitle = "Warm felt-piano chamber 3/4",
-        fileBaseName = "music_game_01_evening_waltz"
+    BACH_GOLDBERG_ARIA(
+        id = "bach_goldberg_aria",
+        displayName = "Goldberg Variations: Aria",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_01_goldberg_aria"
     ),
-    FIRESIDE_PARLOR(
-        id = "parlor",
-        displayName = "Fireside Ragtime",
-        subtitle = "Breezy vintage parlour stride",
-        fileBaseName = "music_game_02_fireside_ragtime"
+    BACH_GOLDBERG_VAR13(
+        id = "bach_goldberg_var13",
+        displayName = "Goldberg Variations: Variation 13",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_02_goldberg_var13"
     ),
-    VELVET_NOCTURNE(
-        id = "nocturne",
-        displayName = "Velvet Nocturne",
-        subtitle = "Mellow late-night Rhodes jazz lounge",
-        fileBaseName = "music_game_03_velvet_nocturne"
+    BACH_PRELUDE_C(
+        id = "bach_prelude_c",
+        displayName = "Prelude in C Major, BWV 846",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_03_bach_prelude_c"
     ),
-    EMERALD_BOSSA(
-        id = "bossa",
-        displayName = "Emerald Bossa",
-        subtitle = "Sunlit nylon-guitar & vibraphone groove",
-        fileBaseName = "music_game_04_emerald_bossa"
+    BACH_PRELUDE_E_FLAT_MINOR(
+        id = "bach_prelude_eflat_minor",
+        displayName = "Prelude in E-flat Minor, BWV 853",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_04_bach_prelude_eflat_minor"
     ),
-    CANDLELIGHT_MINUET(
-        id = "minuet",
-        displayName = "Candlelight Minuet",
-        subtitle = "Delicate 3/4 baroque parlour minuet",
-        fileBaseName = "music_game_05_candlelight_minuet"
+    BACH_PRELUDE_B_FLAT_MINOR(
+        id = "bach_prelude_bflat_minor",
+        displayName = "Prelude in B-flat Minor, BWV 867",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_05_bach_prelude_bflat_minor"
     ),
-    BRASS_LAMP_SWING(
-        id = "swing",
-        displayName = "Brass Lamp Swing",
-        subtitle = "Upbeat vintage club vibraphone swing",
-        fileBaseName = "music_game_06_brass_lamp_swing"
+    BACH_PRELUDE_B_MINOR(
+        id = "bach_prelude_b_minor",
+        displayName = "Prelude in B Minor, BWV 869",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_06_bach_prelude_b_minor"
     ),
-    CONSERVATORY_PRELUDE(
-        id = "conservatory",
-        displayName = "Conservatory Prelude",
-        subtitle = "Sunlit nylon guitar, piano & lyrical cello in 3/4",
-        fileBaseName = "music_game_07_conservatory_prelude"
+    BACH_PRELUDE_C_SHARP_MINOR(
+        id = "bach_prelude_csharp_minor",
+        displayName = "Prelude in C-sharp Minor, BWV 849",
+        subtitle = "J. S. Bach — Kimiko Ishizaka, piano",
+        fileBaseName = "music_piano_07_bach_prelude_csharp_minor"
     ),
-    MAHOGANY_SERENADE(
-        id = "serenade",
-        displayName = "Mahogany Serenade",
-        subtitle = "Late-evening Rhodes, vibraphone & warm strings",
-        fileBaseName = "music_game_08_mahogany_serenade"
+    SCHUBERT_SONATA_D664_ANDANTE(
+        id = "schubert_d664_andante",
+        displayName = "Sonata in A Major, D. 664: Andante",
+        subtitle = "Franz Schubert — solo piano",
+        fileBaseName = "music_piano_08_schubert_d664"
     ),
-    TEATIME_GAVOTTE(
-        id = "gavotte",
-        displayName = "Teatime Gavotte",
-        subtitle = "Playful flute, clarinet & pizzicato chamber dance",
-        fileBaseName = "music_game_09_teatime_gavotte"
+    SCHUBERT_SONATA_D568_ANDANTE(
+        id = "schubert_d568_andante",
+        displayName = "Sonata in E-flat, D. 568: Andante molto",
+        subtitle = "Franz Schubert — solo piano",
+        fileBaseName = "music_piano_09_schubert_d568"
     ),
-    RAINY_WINDOW_JAZZ(
-        id = "rainy_jazz",
-        displayName = "Rainy Window Jazz",
-        subtitle = "Cozy hollow-body guitar, Rhodes & brushed swing",
-        fileBaseName = "music_game_10_rainy_window_jazz"
+    LISZT_CONSOLATION_3(
+        id = "liszt_consolation_3",
+        displayName = "Consolation No. 3",
+        subtitle = "Franz Liszt — solo piano",
+        fileBaseName = "music_piano_10_liszt_consolation3"
+    ),
+    CHOPIN_NOCTURNE_C_MINOR(
+        id = "chopin_nocturne_c_minor",
+        displayName = "Nocturne in C Minor, B. 108",
+        subtitle = "Frédéric Chopin — solo piano",
+        fileBaseName = "music_piano_11_chopin_nocturne_c_minor"
+    ),
+    CHOPIN_NOCTURNE_G_MAJOR(
+        id = "chopin_nocturne_g_major",
+        displayName = "Nocturne in G Major, Op. 37 No. 2",
+        subtitle = "Frédéric Chopin — Olga Gurevich, piano",
+        fileBaseName = "music_piano_12_chopin_nocturne_g"
     );
 
     companion object {

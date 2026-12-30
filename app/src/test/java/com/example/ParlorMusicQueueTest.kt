@@ -15,8 +15,8 @@ import kotlin.math.abs
 class ParlorMusicQueueTest {
 
     @Test
-    fun `includes all ten gameplay tracks and excludes the main menu overture`() {
-        assertEquals(10, ParlorMusicTrack.gameplayTracks.size)
+    fun `includes all twelve gameplay tracks and excludes the main menu overture`() {
+        assertEquals(12, ParlorMusicTrack.gameplayTracks.size)
         assertFalse(ParlorMusicTrack.gameplayTracks.contains(ParlorMusicTrack.GRAND_OVERTURE))
         assertFalse(ParlorMusicTrack.gameplayTracks.any { it.isMenuOnly })
     }

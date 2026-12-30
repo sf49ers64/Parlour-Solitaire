@@ -15,23 +15,26 @@ import kotlinx.coroutines.flow.asStateFlow
 @RawRes
 private fun ParlorMusicTrack.androidRawResId(): Int = when (this) {
     ParlorMusicTrack.GRAND_OVERTURE -> R.raw.music_menu_grand_overture
-    ParlorMusicTrack.EVENING_WALTZ -> R.raw.music_game_01_evening_waltz
-    ParlorMusicTrack.FIRESIDE_PARLOR -> R.raw.music_game_02_fireside_ragtime
-    ParlorMusicTrack.VELVET_NOCTURNE -> R.raw.music_game_03_velvet_nocturne
-    ParlorMusicTrack.EMERALD_BOSSA -> R.raw.music_game_04_emerald_bossa
-    ParlorMusicTrack.CANDLELIGHT_MINUET -> R.raw.music_game_05_candlelight_minuet
-    ParlorMusicTrack.BRASS_LAMP_SWING -> R.raw.music_game_06_brass_lamp_swing
-    ParlorMusicTrack.CONSERVATORY_PRELUDE -> R.raw.music_game_07_conservatory_prelude
-    ParlorMusicTrack.MAHOGANY_SERENADE -> R.raw.music_game_08_mahogany_serenade
-    ParlorMusicTrack.TEATIME_GAVOTTE -> R.raw.music_game_09_teatime_gavotte
-    ParlorMusicTrack.RAINY_WINDOW_JAZZ -> R.raw.music_game_10_rainy_window_jazz
+    ParlorMusicTrack.BACH_GOLDBERG_ARIA -> R.raw.music_piano_01_goldberg_aria
+    ParlorMusicTrack.BACH_GOLDBERG_VAR13 -> R.raw.music_piano_02_goldberg_var13
+    ParlorMusicTrack.BACH_PRELUDE_C -> R.raw.music_piano_03_bach_prelude_c
+    ParlorMusicTrack.BACH_PRELUDE_E_FLAT_MINOR -> R.raw.music_piano_04_bach_prelude_eflat_minor
+    ParlorMusicTrack.BACH_PRELUDE_B_FLAT_MINOR -> R.raw.music_piano_05_bach_prelude_bflat_minor
+    ParlorMusicTrack.BACH_PRELUDE_B_MINOR -> R.raw.music_piano_06_bach_prelude_b_minor
+    ParlorMusicTrack.BACH_PRELUDE_C_SHARP_MINOR -> R.raw.music_piano_07_bach_prelude_csharp_minor
+    ParlorMusicTrack.SCHUBERT_SONATA_D664_ANDANTE -> R.raw.music_piano_08_schubert_d664
+    ParlorMusicTrack.SCHUBERT_SONATA_D568_ANDANTE -> R.raw.music_piano_09_schubert_d568
+    ParlorMusicTrack.LISZT_CONSOLATION_3 -> R.raw.music_piano_10_liszt_consolation3
+    ParlorMusicTrack.CHOPIN_NOCTURNE_C_MINOR -> R.raw.music_piano_11_chopin_nocturne_c_minor
+    ParlorMusicTrack.CHOPIN_NOCTURNE_G_MAJOR -> R.raw.music_piano_12_chopin_nocturne_g
 }
 
 /**
  * Android audio engine for Parlour - Solitaire:
  * - Plays the dedicated Grand Parlour Overture on the Main Menu.
- * - Continuously randomizes across all 10 gameplay tracks from bundled stereo OGG Vorbis assets
- *   in res/raw/, smoothly fading out near the end of each song and fading in the next.
+ * - Continuously randomizes across all 12 public-domain solo-piano gameplay tracks from bundled
+ *   stereo OGG Vorbis assets in res/raw/, smoothly fading out near the end of each piece and
+ *   fading in the next.
  * - Synthesizes crisp tactile cardstock SFX (shuffles, deals, flips, snaps, chimes) via AudioTrack.
  */
 class ParlorSoundEngine(context: Context) : ParlorAudioEngine {
