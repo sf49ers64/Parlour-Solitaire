@@ -125,7 +125,22 @@ class ParlorViewModel(
     init {
         viewModelScope.launch {
             preferencesRepository.settingsFlow.collect { settings ->
-                _uiState.update { it.copy(settings = settings) }
+                _uiState.update { state ->
+                    val syncedTable = when (val active = state.activeTable) {
+                        is ActiveTableState.Klondike -> ActiveTableState.Klondike(
+                            active.data.copy(
+                                allowFoundationPull = settings.klondikeAllowFoundationPull,
+                                selected = if (!settings.klondikeAllowFoundationPull && active.data.selected is KlondikeSelection.Foundation) {
+                                    null
+                                } else {
+                                    active.data.selected
+                                }
+                            )
+                        )
+                        else -> active
+                    }
+                    state.copy(settings = settings, activeTable = syncedTable)
+                }
                 soundEngine.updateSettings(
                     sfxEnabled = settings.sfxEnabled,
                     musicEnabled = settings.musicEnabled,
@@ -179,6 +194,25 @@ class ParlorViewModel(
 
     fun setKlondikeDrawMode(mode: KlondikeDrawMode) {
         viewModelScope.launch { preferencesRepository.setKlondikeDrawMode(mode) }
+    }
+
+    fun setKlondikeAllowFoundationPull(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setKlondikeAllowFoundationPull(enabled) }
+        _uiState.update { state ->
+            val updatedTable = when (val active = state.activeTable) {
+                is ActiveTableState.Klondike -> ActiveTableState.Klondike(
+                    active.data.copy(
+                        allowFoundationPull = enabled,
+                        selected = if (!enabled && active.data.selected is KlondikeSelection.Foundation) null else active.data.selected
+                    )
+                )
+                else -> active
+            }
+            state.copy(
+                settings = state.settings.copy(klondikeAllowFoundationPull = enabled),
+                activeTable = updatedTable
+            )
+        }
     }
 
     /**
@@ -247,7 +281,11 @@ class ParlorViewModel(
         hintJob?.cancel()
         dealSfxJob?.cancel()
         val settings = _uiState.value.settings
-        val initial = createInitialTable(game, drawModeOverride ?: settings.klondikeDrawMode)
+        val initial = createInitialTable(
+            game = game,
+            drawMode = drawModeOverride ?: settings.klondikeDrawMode,
+            allowFoundationPull = settings.klondikeAllowFoundationPull
+        )
         val companion = settings.selectedCompanionId
         soundEngine.setScene(ParlorMusicScene.GAMEPLAY, pickFreshGameplayTrack = true)
         // Wait for the table transition and first layout frame so the riffle matches the cards flying out
@@ -300,12 +338,18 @@ class ParlorViewModel(
         if (state.undoStack.isEmpty()) return
         hintJob?.cancel()
         val previous = state.undoStack.last()
+        val restored = when (val cleaned = clearHintAndSelection(previous)) {
+            is ActiveTableState.Klondike -> ActiveTableState.Klondike(
+                cleaned.data.copy(allowFoundationPull = state.settings.klondikeAllowFoundationPull)
+            )
+            else -> cleaned
+        }
         val remaining = state.undoStack.dropLast(1)
         val companion = state.settings.selectedCompanionId
         soundEngine.playSfx(ParlorSfx.UNDO_TAP)
         _uiState.update {
             it.copy(
-                activeTable = clearHintAndSelection(previous),
+                activeTable = restored,
                 undoStack = remaining,
                 isComputingHint = false,
                 companionNote = companion.undoQuips.random(),
@@ -408,7 +452,7 @@ class ParlorViewModel(
         val active = _uiState.value.activeTable as? ActiveTableState.Klondike ?: return
         val step = KlondikeEngine.tapStock(active.data)
         if (!step.moved) return
-        val sfx = if (step.recycled) ParlorSfx.CARD_SHUFFLE else ParlorSfx.CARD_DEAL
+        val sfx = if (step.recycled) ParlorSfx.STOCK_RECYCLE else ParlorSfx.CARD_DEAL
         commitState(active, ActiveTableState.Klondike(step.state), recordUndo = true, moveSfx = sfx, cheerWorthy = false)
     }
 
@@ -506,7 +550,7 @@ class ParlorViewModel(
         val active = _uiState.value.activeTable as? ActiveTableState.Pyramid ?: return
         val step = PyramidEngine.tapStock(active.data)
         if (step.state == active.data) return
-        val sfx = if (step.recycled) ParlorSfx.CARD_SHUFFLE else ParlorSfx.CARD_DEAL
+        val sfx = if (step.recycled) ParlorSfx.STOCK_RECYCLE else ParlorSfx.CARD_DEAL
         commitState(active, ActiveTableState.Pyramid(step.state), recordUndo = true, moveSfx = sfx, cheerWorthy = false)
     }
 
@@ -710,8 +754,14 @@ class ParlorViewModel(
         )
     }
 
-    private fun createInitialTable(game: CardGameType, drawMode: KlondikeDrawMode): ActiveTableState = when (game) {
-        CardGameType.KLONDIKE -> ActiveTableState.Klondike(KlondikeEngine.initialState(drawMode))
+    private fun createInitialTable(
+        game: CardGameType,
+        drawMode: KlondikeDrawMode,
+        allowFoundationPull: Boolean
+    ): ActiveTableState = when (game) {
+        CardGameType.KLONDIKE -> ActiveTableState.Klondike(
+            KlondikeEngine.initialState(drawMode = drawMode, allowFoundationPull = allowFoundationPull)
+        )
         CardGameType.FREECELL -> ActiveTableState.FreeCell(FreeCellEngine.initialState())
         CardGameType.PYRAMID -> ActiveTableState.Pyramid(PyramidEngine.initialState())
         CardGameType.TRIPEAKS -> ActiveTableState.TriPeaks(TriPeaksEngine.initialState())

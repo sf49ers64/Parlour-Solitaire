@@ -5,6 +5,7 @@ import kotlin.math.*
 
 enum class ParlorSfx {
     CARD_SHUFFLE,
+    STOCK_RECYCLE,
     CARD_DEAL,
     CARD_SNAP,
     CARD_FLIP,
@@ -166,44 +167,15 @@ object ParlorSfxSynthesizer {
     const val SAMPLE_RATE: Int = 22050
 
     fun synthesizeFloat(sfx: ParlorSfx): FloatArray {
+        if (sfx == ParlorSfx.CARD_SHUFFLE) {
+            return renderDealFlutter(cardCount = 20, stepSec = 0.058f, durationSec = 1.24f)
+        }
+        if (sfx == ParlorSfx.STOCK_RECYCLE) {
+            return renderDealFlutter(cardCount = 8, stepSec = 0.044f, durationSec = 0.46f)
+        }
         val buf = when (sfx) {
-            ParlorSfx.CARD_SHUFFLE -> renderFloatBuffer(0.88f) { b ->
-                var t = 0.025f
-                for (i in 0 until 22) {
-                    val arc = sin(PI * (i + 1) / 23.0).toFloat()
-                    val amp = 0.22f + 0.30f * arc
-                    val tone = 1020f + ((i * 137) % 4) * 110f
-                    val jitter = (((i * 73) % 5) - 2) * 0.0012f
-                    addCardFlick(
-                        buf = b,
-                        startSec = (t + jitter).coerceAtLeast(0.01f),
-                        durationSec = 0.020f,
-                        amp = amp,
-                        centerHz = tone,
-                        seed = 101 + i * 37
-                    )
-                    t += 0.025f - 0.011f * arc
-                }
-                var tBridge = t + 0.035f
-                addCardSlide(b, startSec = tBridge - 0.01f, durationSec = 0.24f, amp = 0.34f, seed = 777, brightness = 0.88f)
-                for (i in 0 until 10) {
-                    val u = i / 9f
-                    val arc = sin(PI * (i + 1) / 11.0).toFloat()
-                    val amp = 0.16f + 0.20f * arc
-                    val tone = 900f + (i % 3) * 100f
-                    addCardFlick(
-                        buf = b,
-                        startSec = tBridge,
-                        durationSec = 0.018f,
-                        amp = amp,
-                        centerHz = tone,
-                        seed = 503 + i * 29
-                    )
-                    tBridge += 0.022f - 0.008f * u
-                }
-                addFeltThump(b, startSec = tBridge + 0.02f, baseFreq = 148f, amp = 0.36f, decay = 52f)
-                addFeltThump(b, startSec = tBridge + 0.11f, baseFreq = 128f, amp = 0.42f, decay = 46f)
-            }
+            ParlorSfx.CARD_SHUFFLE,
+            ParlorSfx.STOCK_RECYCLE -> FloatArray(1)
             ParlorSfx.CARD_DEAL -> renderFloatBuffer(0.14f) { b ->
                 addCardSlide(b, startSec = 0.0f, durationSec = 0.082f, amp = 0.44f, seed = 313, brightness = 0.95f)
                 addCardFlick(b, startSec = 0.054f, durationSec = 0.024f, amp = 0.24f, centerHz = 1250f, seed = 419)
@@ -285,6 +257,191 @@ object ParlorSfxSynthesizer {
         val buf = FloatArray((durationSec * SAMPLE_RATE).toInt().coerceAtLeast(1))
         block(buf)
         return buf
+    }
+
+    /**
+     * Synthesizes the classic tabletop rapid cardstock deal flutter (Option A2 timbre):
+     * physical card-flex impulse + resonant biquad cardboard body + linen-edge snap + subtle table reflection.
+     */
+    private fun renderDealFlutter(
+        cardCount: Int,
+        stepSec: Float,
+        durationSec: Float,
+        reflectionGain: Float = 0.09f
+    ): FloatArray {
+        val len = (durationSec * SAMPLE_RATE).toInt().coerceAtLeast(1)
+        val buf = FloatArray(len)
+        var t = 0.018f
+        for (i in 0 until cardCount) {
+            val u = if (cardCount > 1) i.toFloat() / (cardCount - 1) else 0f
+            val colWave = sin((i % 7) * 0.65).toFloat() * 0.06f
+            val jitter = (((i * 47) % 5) - 2) * (stepSec * 0.036f)
+            val pitch = 0.94f + 0.12f * u + colWave + (((i * 29) % 5) - 2) * 0.02f
+            val amp = (0.58f + 0.22f * sin(PI * u).toFloat()) * (if (i == cardCount - 1) 1.12f else 1.0f)
+            addSingleDealtCard(
+                buf = buf,
+                t = (t + jitter).coerceAtLeast(0.005f),
+                amp = amp,
+                pitchMult = pitch,
+                brightness = 1.0f,
+                softness = 0.15f,
+                seed = 301 + i * 53
+            )
+            t += stepSec - (stepSec * 0.075f) * sin(PI * u).toFloat()
+        }
+
+        if (reflectionGain > 0f) {
+            val d1 = (0.0058f * SAMPLE_RATE).toInt()
+            val d2 = (0.0132f * SAMPLE_RATE).toInt()
+            val dry = buf.copyOf()
+            for (i in 0 until len) {
+                if (i >= d1) buf[i] += dry[i - d1] * reflectionGain
+                if (i >= d2) buf[i] += dry[i - d2] * (reflectionGain * 0.45f)
+            }
+        }
+
+        var maxAbs = 0.001f
+        for (i in 0 until len) {
+            val a = abs(buf[i])
+            if (a > maxAbs) maxAbs = a
+        }
+        val scale = if (maxAbs > 0.86f) 0.86f / maxAbs else 1.0f
+        for (i in 0 until len) {
+            buf[i] = tanh((buf[i] * scale).toDouble()).toFloat()
+        }
+
+        val fadeIn = minOf(len, (0.002f * SAMPLE_RATE).toInt())
+        val fadeOut = minOf(len, (0.014f * SAMPLE_RATE).toInt())
+        for (i in 0 until fadeIn) buf[i] *= i.toFloat() / fadeIn
+        for (i in 0 until fadeOut) buf[len - 1 - i] *= i.toFloat() / fadeOut
+        return buf
+    }
+
+    private fun addSingleDealtCard(
+        buf: FloatArray,
+        t: Float,
+        amp: Float,
+        pitchMult: Float,
+        brightness: Float,
+        softness: Float,
+        seed: Int
+    ) {
+        addCardBand(
+            buf = buf,
+            startSec = t,
+            durationSec = 0.016f + softness * 0.010f,
+            amp = amp * (0.42f * brightness),
+            fStartHz = 2300f * pitchMult,
+            fEndHz = 3100f * pitchMult,
+            q = 1.5f,
+            attackSec = 0.002f,
+            decayExp = 3.8f,
+            seed = seed
+        )
+        addCardFlexPop(
+            buf = buf,
+            startSec = t + 0.0025f,
+            amp = amp * (0.58f - softness * 0.14f),
+            startHz = (510f - softness * 110f) * pitchMult,
+            endHz = (175f - softness * 35f) * pitchMult,
+            decayRate = 380f - softness * 90f
+        )
+        addCardBand(
+            buf = buf,
+            startSec = t + 0.002f,
+            durationSec = 0.015f + softness * 0.006f,
+            amp = amp * 0.78f,
+            fStartHz = (920f - softness * 180f) * pitchMult,
+            fEndHz = (680f - softness * 130f) * pitchMult,
+            q = 1.9f,
+            attackSec = 0.0012f,
+            decayExp = 4.4f,
+            seed = seed + 131
+        )
+        addCardBand(
+            buf = buf,
+            startSec = t + 0.003f,
+            durationSec = 0.013f,
+            amp = amp * (0.34f * brightness),
+            fStartHz = 3400f * pitchMult,
+            fEndHz = 2100f * pitchMult,
+            q = 1.6f,
+            attackSec = 0.001f,
+            decayExp = 5.2f,
+            seed = seed + 257
+        )
+    }
+
+    private fun addCardFlexPop(
+        buf: FloatArray,
+        startSec: Float,
+        amp: Float,
+        startHz: Float,
+        endHz: Float,
+        decayRate: Float
+    ) {
+        val start = (startSec * SAMPLE_RATE).toInt()
+        val len = (0.014f * SAMPLE_RATE).toInt()
+        var phase = 0.0
+        for (i in 0 until len) {
+            val idx = start + i
+            if (idx !in buf.indices) continue
+            val t = i.toFloat() / SAMPLE_RATE
+            val freq = endHz + (startHz - endHz) * exp(-t * 320f)
+            phase += (2.0 * PI * freq) / SAMPLE_RATE
+            val att = minOf(1f, t / 0.0009f)
+            val env = att * exp(-t * decayRate)
+            buf[idx] += (sin(phase) * env * amp).toFloat()
+        }
+    }
+
+    private fun addCardBand(
+        buf: FloatArray,
+        startSec: Float,
+        durationSec: Float,
+        amp: Float,
+        fStartHz: Float,
+        fEndHz: Float,
+        q: Float,
+        attackSec: Float,
+        decayExp: Float,
+        seed: Int
+    ) {
+        val start = (startSec * SAMPLE_RATE).toInt()
+        val len = (durationSec * SAMPLE_RATE).toInt().coerceAtLeast(1)
+        var rng = seed * 1664525 + 1013904223
+        var x1 = 0f
+        var x2 = 0f
+        var y1 = 0f
+        var y2 = 0f
+        val maxFc = SAMPLE_RATE * 0.44f
+
+        for (i in 0 until len) {
+            val idx = start + i
+            if (idx !in buf.indices) continue
+            val u = i.toFloat() / len
+            val t = i.toFloat() / SAMPLE_RATE
+            val fc = (fStartHz + (fEndHz - fStartHz) * u).coerceIn(120f, maxFc)
+            val w0 = (2.0 * PI * fc) / SAMPLE_RATE
+            val sinW = sin(w0).toFloat()
+            val cosW = cos(w0).toFloat()
+            val alpha = sinW / (2f * q)
+            val a0 = 1f + alpha
+            val a1 = -2f * cosW
+            val a2 = 1f - alpha
+
+            rng = rng * 1664525 + 1013904223
+            val x0 = ((rng ushr 16) and 0x7FFF) / 16383.5f - 1f
+            val y0 = (alpha * x0 - alpha * x2 - a1 * y1 - a2 * y2) / a0
+            x2 = x1
+            x1 = x0
+            y2 = y1
+            y1 = y0
+
+            val att = if (attackSec > 0f) minOf(1f, t / attackSec) else 1f
+            val env = att * exp(-u * decayExp)
+            buf[idx] += y0 * env * amp
+        }
     }
 
     private fun addCardFlick(

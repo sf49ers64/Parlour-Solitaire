@@ -16,6 +16,7 @@ data class KlondikeState(
     val foundations: List<List<PlayingCard>>,
     val tableau: List<List<TableauCard>>,
     val drawMode: KlondikeDrawMode = KlondikeDrawMode.DRAW_ONE,
+    val allowFoundationPull: Boolean = false,
     val selected: KlondikeSelection? = null,
     val moves: Int = 0,
     val score: Int = 0,
@@ -52,7 +53,8 @@ data class KlondikeStep(
 object KlondikeEngine {
     fun initialState(
         drawMode: KlondikeDrawMode = KlondikeDrawMode.DRAW_ONE,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        allowFoundationPull: Boolean = false
     ): KlondikeState {
         val deck = DeckFactory.standardDeck(random)
         var cursor = 0
@@ -69,6 +71,7 @@ object KlondikeEngine {
             foundations = List(4) { emptyList() },
             tableau = tableau,
             drawMode = drawMode,
+            allowFoundationPull = allowFoundationPull,
             statusNote = "Tap a card to select, tap again to auto-send, or tap Stock to draw."
         ).let { dealt ->
             // Aces dealt face-up go straight home; the deal itself earns no points
@@ -137,6 +140,9 @@ object KlondikeEngine {
         }
         if (sel is KlondikeSelection.Foundation && sel.index == foundationIndex) {
             return KlondikeStep(state.copy(selected = null, statusNote = "Selection cleared."))
+        }
+        if (!state.allowFoundationPull) {
+            return KlondikeStep(if (sel != null) state.copy(selected = null) else state)
         }
         val pile = state.foundations[foundationIndex]
         if (pile.isNotEmpty()) {
@@ -446,6 +452,7 @@ object KlondikeEngine {
                 listOf(TableauCard(c, faceUp = true))
             }
             is KlondikeSelection.Foundation -> {
+                if (!clean.allowFoundationPull) return KlondikeStep(state)
                 val c = clean.foundations[sel.index].lastOrNull() ?: return KlondikeStep(state)
                 listOf(TableauCard(c, faceUp = true))
             }
@@ -546,10 +553,12 @@ object KlondikeEngine {
                 }
             }
         }
-        for (f in 0..3) {
-            if (state.foundations[f].isEmpty()) continue
-            for (c in 0..6) tryMoveSelectionToTableau(state, KlondikeSelection.Foundation(f), c).let {
-                if (it.moved) out += it.state to SearchMove.FoundationToTableau(f, c)
+        if (state.allowFoundationPull) {
+            for (f in 0..3) {
+                if (state.foundations[f].isEmpty()) continue
+                for (c in 0..6) tryMoveSelectionToTableau(state, KlondikeSelection.Foundation(f), c).let {
+                    if (it.moved) out += it.state to SearchMove.FoundationToTableau(f, c)
+                }
             }
         }
         return out

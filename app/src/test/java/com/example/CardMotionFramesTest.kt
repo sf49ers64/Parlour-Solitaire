@@ -208,6 +208,20 @@ class CardMotionFramesTest {
     }
 
     @Test
+    fun klondikeWasteToStockRecycle() {
+        var st by mutableStateOf(KlondikeEngine.initialState(KlondikeDrawMode.DRAW_THREE, Random(11)))
+        // Drain stock into waste so the next tapStock triggers a recycle
+        while (st.stock.isNotEmpty()) {
+            st = KlondikeEngine.tapStock(st).state
+        }
+        dealFrames("recycle", emptyList(), {
+            KlondikeTableView(st, false, 760.dp, {}, {}, {}, { _, _ -> })
+        }) {
+            st = KlondikeEngine.tapStock(st).state
+        }
+    }
+
+    @Test
     fun pyramidDealThenTap() {
         var st by mutableStateOf(com.example.engine.PyramidEngine.initialState(Random(4)))
         dealFrames("pyramid", st.pyramid.mapNotNull { it?.id } + st.waste.map { it.id }, {

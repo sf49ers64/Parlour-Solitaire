@@ -1,5 +1,8 @@
 package com.example.ui.cards
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,18 +27,46 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.example.engine.*
 import com.example.ui.theme.*
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // ============================================================================
 // 1. KLONDIKE SOLITAIRE TABLE — Tailored 7-Lane Adaptive Cascade Table
 // ============================================================================
+
+private const val KLONDIKE_RECYCLE_STAGGER_MS = 38f
+private const val KLONDIKE_RECYCLE_FLIGHT_MS = 220f
+private const val KLONDIKE_RECYCLE_MAX_FLIGHTS = 8
+
+private data class KlondikeRecycleFlight(
+    val card: PlayingCard,
+    val fanIndex: Int,
+    val isInitialVisible: Boolean,
+    val startMs: Float,
+    val durationMs: Float
+) {
+    val endMs: Float get() = startMs + durationMs
+}
+
+private data class KlondikeRecycleAnim(
+    val id: Int,
+    val flights: List<KlondikeRecycleFlight>,
+    val totalCards: Int
+) {
+    val totalDurationMs: Float get() = flights.maxOfOrNull { it.endMs } ?: 0f
+}
 
 @Composable
 fun KlondikeTableView(
@@ -94,107 +126,282 @@ fun KlondikeTableView(
                     verticalAlignment = Alignment.Top
                 ) {
                     CardLayer("klondike_top") {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        CardDeckPile(
-                            count = state.stock.size,
-                            label = if (state.stock.isEmpty() && state.waste.isNotEmpty()) "Recycle" else "Stock",
-                            width = cardW,
-                            height = cardH,
-                            emptyText = if (state.waste.isNotEmpty()) "↺" else "—",
-                            isHinted = state.hintStock,
-                            tag = "klondike_stock",
-                            stockIds = state.stock.map { it.id },
-                            onClick = onTapStock
-                        )
+                    val visibleWaste = if (state.drawMode.count == 3) state.waste.takeLast(3) else state.waste.takeLast(1)
+                    val fanStep = (cardW * 0.28f).coerceAtMost(14.dp)
+                    val maxFanSlots = if (state.drawMode.count == 3) 3 else 1
+                    val boxW = cardW + fanStep * (maxFanSlots - 1)
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            val visibleWaste = if (state.drawMode.count == 3) state.waste.takeLast(3) else state.waste.takeLast(1)
-                            val fanStep = (cardW * 0.28f).coerceAtMost(14.dp)
-                            val maxFanSlots = if (state.drawMode.count == 3) 3 else 1
-                            val boxW = cardW + fanStep * (maxFanSlots - 1)
+                    // Mark buried Waste cards so uncovering them in Draw 3 sits calmly without flying backwards
+                    val buriedWasteIds = if (state.waste.size > visibleWaste.size) {
+                        state.waste.dropLast(visibleWaste.size).map { it.id }
+                    } else {
+                        emptyList()
+                    }
+                    LocalCardMotion.current?.markBuried(buriedWasteIds)
 
-                            // Mark buried Waste cards so uncovering them in Draw 3 sits calmly without flying backwards
-                            val buriedWasteIds = if (state.waste.size > visibleWaste.size) {
-                                state.waste.dropLast(visibleWaste.size).map { it.id }
-                            } else {
-                                emptyList()
-                            }
-                            LocalCardMotion.current?.markBuried(buriedWasteIds)
+                    // Keep the previous Waste fan visible underneath while newly drawn cards fly over from Stock,
+                    // and capture Waste-to-Stock recycles so cards visibly flip and cascade back onto Stock.
+                    var previousWasteFan by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
+                    var lastWasteSnapshot by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
+                    var lastWasteFull by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
+                    var lastWasteSize by remember(state.drawMode) { mutableIntStateOf(0) }
+                    var lastStockSize by remember(state.drawMode) { mutableIntStateOf(state.stock.size) }
+                    var recycleSerial by remember(state.drawMode) { mutableIntStateOf(0) }
+                    var activeRecycle by remember(state.drawMode) { mutableStateOf<KlondikeRecycleAnim?>(null) }
 
-                            // Keep the previous Waste fan visible underneath while newly drawn cards fly over from Stock
-                            var previousWasteFan by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
-                            var lastWasteSnapshot by remember(state.drawMode) { mutableStateOf<List<PlayingCard>>(emptyList()) }
-                            var lastWasteSize by remember(state.drawMode) { mutableIntStateOf(0) }
-                            if (visibleWaste != lastWasteSnapshot || state.waste.size != lastWasteSize) {
-                                previousWasteFan = if (visibleWaste.isNotEmpty() && state.waste.size > lastWasteSize) {
-                                    lastWasteSnapshot
-                                } else {
-                                    emptyList()
+                    if (visibleWaste != lastWasteSnapshot || state.waste.size != lastWasteSize || state.stock.size != lastStockSize) {
+                        val isRecycle = lastStockSize == 0 &&
+                            lastWasteFull.isNotEmpty() &&
+                            state.waste.isEmpty() &&
+                            state.moves > 0 &&
+                            state.stock == lastWasteFull
+
+                        if (isRecycle) {
+                            val totalCards = lastWasteFull.size
+                            val topFan = lastWasteSnapshot
+                            val flights = buildList {
+                                // Lift the visible top fan cards from right to left first
+                                for (fanIdx in topFan.lastIndex downTo 0) {
+                                    val launchIdx = size
+                                    add(
+                                        KlondikeRecycleFlight(
+                                            card = topFan[fanIdx],
+                                            fanIndex = fanIdx,
+                                            isInitialVisible = true,
+                                            startMs = launchIdx * KLONDIKE_RECYCLE_STAGGER_MS,
+                                            durationMs = KLONDIKE_RECYCLE_FLIGHT_MS
+                                        )
+                                    )
                                 }
-                                lastWasteSnapshot = visibleWaste
-                                lastWasteSize = state.waste.size
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .width(boxW.coerceAtLeast(cardW))
-                                    .height(cardH + 6.dp)
-                                    .testTag("klondike_waste"),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (visibleWaste.isEmpty()) {
-                                    EmptyCardSlot(width = cardW, height = cardH, label = "")
-                                } else {
-                                    // Static backing fan so neither Draw 1 nor Draw 3 flashes empty felt mid-draw
-                                    val visibleIds = visibleWaste.mapTo(HashSet()) { it.id }
-                                    previousWasteFan.forEachIndexed { idx, under ->
-                                        if (under.id !in visibleIds) {
-                                            PlayingCardView(
-                                                card = under,
-                                                fourColorDeck = fourColorDeck,
-                                                width = cardW,
-                                                height = cardH,
-                                                dimWhenUnplayable = false,
-                                                animateMoves = false,
-                                                modifier = Modifier.offset(x = fanStep * idx)
+                                // Then cascade representative buried waste cards underneath back onto Stock
+                                val remainingCount = (totalCards - topFan.size).coerceAtLeast(0)
+                                val extraFlights = minOf(remainingCount, KLONDIKE_RECYCLE_MAX_FLIGHTS - size).coerceAtLeast(0)
+                                if (extraFlights > 0) {
+                                    val buriedPool = lastWasteFull.dropLast(topFan.size)
+                                    for (i in 0 until extraFlights) {
+                                        val poolIdx = ((buriedPool.lastIndex) - (i * buriedPool.size / extraFlights))
+                                            .coerceIn(0, buriedPool.lastIndex)
+                                        val launchIdx = size
+                                        add(
+                                            KlondikeRecycleFlight(
+                                                card = buriedPool[poolIdx],
+                                                fanIndex = 0,
+                                                isInitialVisible = false,
+                                                startMs = launchIdx * KLONDIKE_RECYCLE_STAGGER_MS,
+                                                durationMs = KLONDIKE_RECYCLE_FLIGHT_MS
                                             )
-                                        }
-                                    }
-                                    visibleWaste.forEachIndexed { idx, card ->
-                                        key(card.id) {
-                                            val isTop = idx == visibleWaste.lastIndex
-                                            val fanOffsetX by animateDpAsState(
-                                                targetValue = fanStep * idx,
-                                                animationSpec = tween(durationMillis = 160),
-                                                label = "waste_fan_x"
-                                            )
-                                            PlayingCardView(
-                                                card = card,
-                                                fourColorDeck = fourColorDeck,
-                                                width = cardW,
-                                                height = cardH,
-                                                isPlayable = isTop,
-                                                dimWhenUnplayable = false,
-                                                isSelected = isTop && state.selected == KlondikeSelection.Waste,
-                                                isHinted = isTop && card.id in state.hintCardIds,
-                                                modifier = Modifier.offset(x = fanOffsetX),
-                                                onClick = if (isTop) onTapWaste else null
-                                            )
-                                        }
+                                        )
                                     }
                                 }
                             }
-                            Text(
-                                text = "Waste",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = WarmSand
+                            recycleSerial += 1
+                            activeRecycle = KlondikeRecycleAnim(
+                                id = recycleSerial,
+                                flights = flights,
+                                totalCards = totalCards
                             )
+                        } else if (state.waste.isNotEmpty() || state.moves == 0) {
+                            activeRecycle = null
+                        }
+
+                        previousWasteFan = if (visibleWaste.isNotEmpty() && state.waste.size > lastWasteSize) {
+                            lastWasteSnapshot
+                        } else {
+                            emptyList()
+                        }
+                        lastWasteSnapshot = visibleWaste
+                        lastWasteFull = state.waste
+                        lastWasteSize = state.waste.size
+                        lastStockSize = state.stock.size
+                    }
+
+                    val recycleElapsedMs = remember(state.drawMode) { Animatable(0f) }
+                    LaunchedEffect(activeRecycle?.id) {
+                        val anim = activeRecycle ?: return@LaunchedEffect
+                        recycleElapsedMs.snapTo(0f)
+                        recycleElapsedMs.animateTo(
+                            targetValue = anim.totalDurationMs,
+                            animationSpec = tween(
+                                durationMillis = anim.totalDurationMs.roundToInt().coerceAtLeast(1),
+                                easing = LinearEasing
+                            )
+                        )
+                        if (activeRecycle?.id == anim.id) {
+                            activeRecycle = null
+                        }
+                    }
+
+                    val runningRecycle = activeRecycle
+                    val displayedStockCount = if (runningRecycle != null) {
+                        val elapsed = recycleElapsedMs.value
+                        val landed = runningRecycle.flights.count { elapsed >= it.endMs }
+                        ((landed.toFloat() / runningRecycle.flights.size) * runningRecycle.totalCards)
+                            .roundToInt()
+                            .coerceIn(0, state.stock.size)
+                    } else {
+                        state.stock.size
+                    }
+
+                    Box {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            CardDeckPile(
+                                count = displayedStockCount,
+                                label = if (state.stock.isEmpty() && state.waste.isNotEmpty()) "Recycle" else "Stock",
+                                width = cardW,
+                                height = cardH,
+                                emptyText = if (state.waste.isNotEmpty() || runningRecycle != null) "↺" else "—",
+                                isHinted = state.hintStock,
+                                tag = "klondike_stock",
+                                stockIds = state.stock.map { it.id },
+                                onClick = onTapStock
+                            )
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(boxW.coerceAtLeast(cardW))
+                                        .height(cardH + 6.dp)
+                                        .testTag("klondike_waste"),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (visibleWaste.isEmpty()) {
+                                        EmptyCardSlot(width = cardW, height = cardH, label = "")
+                                    } else {
+                                        // Static backing fan so neither Draw 1 nor Draw 3 flashes empty felt mid-draw
+                                        val visibleIds = visibleWaste.mapTo(HashSet()) { it.id }
+                                        previousWasteFan.forEachIndexed { idx, under ->
+                                            if (under.id !in visibleIds) {
+                                                PlayingCardView(
+                                                    card = under,
+                                                    fourColorDeck = fourColorDeck,
+                                                    width = cardW,
+                                                    height = cardH,
+                                                    dimWhenUnplayable = false,
+                                                    animateMoves = false,
+                                                    modifier = Modifier.offset(x = fanStep * idx)
+                                                )
+                                            }
+                                        }
+                                        visibleWaste.forEachIndexed { idx, card ->
+                                            key(card.id) {
+                                                val isTop = idx == visibleWaste.lastIndex
+                                                val fanOffsetX by animateDpAsState(
+                                                    targetValue = fanStep * idx,
+                                                    animationSpec = tween(durationMillis = 160),
+                                                    label = "waste_fan_x"
+                                                )
+                                                PlayingCardView(
+                                                    card = card,
+                                                    fourColorDeck = fourColorDeck,
+                                                    width = cardW,
+                                                    height = cardH,
+                                                    isPlayable = isTop,
+                                                    dimWhenUnplayable = false,
+                                                    isSelected = isTop && state.selected == KlondikeSelection.Waste,
+                                                    isHinted = isTop && card.id in state.hintCardIds,
+                                                    modifier = Modifier.offset(x = fanOffsetX),
+                                                    onClick = if (isTop) onTapWaste else null
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = "Waste",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = WarmSand
+                                )
+                            }
+                        }
+
+                        // Animated overlay showing Waste cards lifting, flipping face-down, and returning to Stock
+                        if (runningRecycle != null) {
+                            val elapsed = recycleElapsedMs.value
+                            val density = LocalDensity.current
+                            val stockX = with(density) { 2.dp.toPx() }
+                            val baseY = with(density) { 3.dp.toPx() }
+                            val wasteBaseX = with(density) { (cardW + 10.dp).toPx() }
+                            val fanStepPx = with(density) { fanStep.toPx() }
+                            val arcHeightPx = with(density) { 6.dp.toPx() }
+
+                            // Keep one static buried card visible at the Waste base until the final buried card lifts off
+                            val nextWaitingBuried = runningRecycle.flights.firstOrNull { !it.isInitialVisible && elapsed < it.startMs }
+                            if (nextWaitingBuried != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .zIndex(5f)
+                                        .graphicsLayer {
+                                            translationX = wasteBaseX
+                                            translationY = baseY
+                                        }
+                                ) {
+                                    PlayingCardView(
+                                        card = nextWaitingBuried.card,
+                                        fourColorDeck = fourColorDeck,
+                                        width = cardW,
+                                        height = cardH,
+                                        dimWhenUnplayable = false,
+                                        animateMoves = false
+                                    )
+                                }
+                            }
+
+                            runningRecycle.flights.forEachIndexed { idx, flight ->
+                                val isWaitingVisible = flight.isInitialVisible && elapsed < flight.startMs
+                                val isFlying = elapsed >= flight.startMs && elapsed < flight.endMs
+                                if (isWaitingVisible || isFlying) {
+                                    val rawU = if (isFlying) {
+                                        ((elapsed - flight.startMs) / flight.durationMs).coerceIn(0f, 1f)
+                                    } else {
+                                        0f
+                                    }
+                                    val moveP = FastOutSlowInEasing.transform(rawU)
+                                    val startX = wasteBaseX + fanStepPx * flight.fanIndex
+                                    val curX = startX + (stockX - startX) * moveP
+                                    val arcY = if (isFlying) -arcHeightPx * sin(PI * moveP).toFloat() else 0f
+                                    val lift = if (isFlying) 1f + 0.06f * sin(PI * moveP).toFloat() else 1f
+                                    val flipRaw = ((rawU - 0.12f) / 0.72f).coerceIn(0f, 1f)
+                                    val flipAngle = if (isFlying) 180f * FastOutSlowInEasing.transform(flipRaw) else 0f
+                                    val z = if (isFlying) 20f + idx * 0.1f else 10f + flight.fanIndex * 0.1f
+
+                                    Box(
+                                        modifier = Modifier
+                                            .zIndex(z)
+                                            .graphicsLayer {
+                                                translationX = curX
+                                                translationY = baseY + arcY
+                                                scaleX = lift
+                                                scaleY = lift
+                                            }
+                                            .graphicsLayer {
+                                                rotationY = flipAngle
+                                                cameraDistance = 12f * density.density
+                                            }
+                                    ) {
+                                        if (flipAngle > 90f) {
+                                            CardBackView(
+                                                width = cardW,
+                                                height = cardH
+                                            )
+                                        } else {
+                                            PlayingCardView(
+                                                card = flight.card,
+                                                fourColorDeck = fourColorDeck,
+                                                width = cardW,
+                                                height = cardH,
+                                                dimWhenUnplayable = false,
+                                                animateMoves = false
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 

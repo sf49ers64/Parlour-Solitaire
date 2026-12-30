@@ -257,6 +257,7 @@ private fun ParlorTabBody(
                 uiState = uiState,
                 onSelectFinish = { viewModel.setTableFinish(it) },
                 onSelectKlondikeDrawMode = { viewModel.setKlondikeDrawMode(it) },
+                onToggleKlondikeFoundationPull = { viewModel.setKlondikeAllowFoundationPull(it) },
                 onToggleHaptics = { viewModel.setHapticsEnabled(it) },
                 onToggleSfx = { viewModel.setSfxEnabled(it) },
                 onToggleMusic = { viewModel.setMusicEnabled(it) },

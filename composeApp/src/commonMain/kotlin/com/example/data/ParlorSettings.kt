@@ -9,6 +9,7 @@ data class ParlorSettings(
     val tableFinishId: String = "emerald",
     val selectedCompanionId: CompanionId = CompanionId.DUCHESS,
     val klondikeDrawMode: KlondikeDrawMode = KlondikeDrawMode.DRAW_ONE,
+    val klondikeAllowFoundationPull: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val sfxEnabled: Boolean = true,
     val musicEnabled: Boolean = true,
@@ -24,6 +25,7 @@ interface ParlorSettingsStore {
     suspend fun setTableFinish(finishId: String)
     suspend fun setSelectedCompanion(companion: CompanionId)
     suspend fun setKlondikeDrawMode(mode: KlondikeDrawMode)
+    suspend fun setKlondikeAllowFoundationPull(enabled: Boolean)
     suspend fun setHapticsEnabled(enabled: Boolean)
     suspend fun setSfxEnabled(enabled: Boolean)
     suspend fun setMusicEnabled(enabled: Boolean)

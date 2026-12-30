@@ -463,6 +463,7 @@ fun ActiveGameTableScreen(
                 isKlondike = activeTable.gameType == CardGameType.KLONDIKE,
                 onSelectCompanion = { viewModel.setSelectedCompanion(it) },
                 onSelectKlondikeDrawMode = { viewModel.setKlondikeDrawModeAndRedeal(it) },
+                onToggleKlondikeFoundationPull = { viewModel.setKlondikeAllowFoundationPull(it) },
                 onToggleMusic = { viewModel.setMusicEnabled(it) },
                 onSkipTrack = { viewModel.skipToNextGameplayTrack() },
                 onToggleSfx = { viewModel.setSfxEnabled(it) },
@@ -754,6 +755,7 @@ private fun QuickTableSetupSheet(
     isKlondike: Boolean,
     onSelectCompanion: (CompanionId) -> Unit,
     onSelectKlondikeDrawMode: (KlondikeDrawMode) -> Unit,
+    onToggleKlondikeFoundationPull: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
     onSkipTrack: () -> Unit,
     onToggleSfx: (Boolean) -> Unit,
@@ -811,6 +813,31 @@ private fun QuickTableSetupSheet(
                         label = { Text(mode.label) }
                     )
                 }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleKlondikeFoundationPull(!settings.klondikeAllowFoundationPull) }
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Pull Cards From Foundations",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Allow moving top cards back down to the tableau",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.klondikeAllowFoundationPull,
+                    onCheckedChange = onToggleKlondikeFoundationPull
+                )
             }
         }
 

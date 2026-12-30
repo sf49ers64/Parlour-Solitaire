@@ -536,6 +536,7 @@ fun TableSettingsScreen(
     uiState: ParlorUiState,
     onSelectFinish: (String) -> Unit,
     onSelectKlondikeDrawMode: (KlondikeDrawMode) -> Unit,
+    onToggleKlondikeFoundationPull: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
@@ -747,6 +748,14 @@ fun TableSettingsScreen(
                             }
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsToggleRow(
+                        title = "Pull Cards From Foundations",
+                        subtitle = "Allow moving top cards back down from Klondike foundations to the tableau",
+                        checked = settings.klondikeAllowFoundationPull,
+                        onCheckedChange = onToggleKlondikeFoundationPull,
+                        tag = "toggle_klondike_foundation_pull"
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     SettingsToggleRow(
                         title = "Tactile Card Haptics",

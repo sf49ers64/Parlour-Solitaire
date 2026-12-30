@@ -14,6 +14,7 @@ class BrowserSettingsStore : ParlorSettingsStore {
         const val TABLE_FINISH = "parlour_table_finish"
         const val SELECTED_COMPANION = "parlour_selected_companion"
         const val KLONDIKE_DRAW_MODE = "parlour_klondike_draw_mode"
+        const val KLONDIKE_ALLOW_FOUNDATION_PULL = "parlour_klondike_allow_foundation_pull"
         const val HAPTICS = "parlour_haptics_enabled"
         const val SFX_ENABLED = "parlour_sfx_enabled"
         const val MUSIC_ENABLED = "parlour_music_enabled"
@@ -39,6 +40,7 @@ class BrowserSettingsStore : ParlorSettingsStore {
         klondikeDrawMode = runCatching {
             KlondikeDrawMode.valueOf(readString(Keys.KLONDIKE_DRAW_MODE) ?: KlondikeDrawMode.DRAW_ONE.name)
         }.getOrDefault(KlondikeDrawMode.DRAW_ONE),
+        klondikeAllowFoundationPull = readString(Keys.KLONDIKE_ALLOW_FOUNDATION_PULL)?.toBooleanStrictOrNull() ?: false,
         hapticsEnabled = readString(Keys.HAPTICS)?.toBooleanStrictOrNull() ?: true,
         sfxEnabled = readString(Keys.SFX_ENABLED)?.toBooleanStrictOrNull() ?: true,
         musicEnabled = readString(Keys.MUSIC_ENABLED)?.toBooleanStrictOrNull() ?: true,
@@ -65,6 +67,11 @@ class BrowserSettingsStore : ParlorSettingsStore {
     override suspend fun setKlondikeDrawMode(mode: KlondikeDrawMode) {
         writeString(Keys.KLONDIKE_DRAW_MODE, mode.name)
         _settings.update { it.copy(klondikeDrawMode = mode) }
+    }
+
+    override suspend fun setKlondikeAllowFoundationPull(enabled: Boolean) {
+        writeString(Keys.KLONDIKE_ALLOW_FOUNDATION_PULL, enabled.toString())
+        _settings.update { it.copy(klondikeAllowFoundationPull = enabled) }
     }
 
     override suspend fun setHapticsEnabled(enabled: Boolean) {

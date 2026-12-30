@@ -21,6 +21,7 @@ class ParlorPreferencesRepository(private val context: Context) : ParlorSettings
         val TABLE_FINISH = stringPreferencesKey("table_finish_id")
         val SELECTED_COMPANION = stringPreferencesKey("selected_rival_id")
         val KLONDIKE_DRAW_MODE = stringPreferencesKey("klondike_draw_mode")
+        val KLONDIKE_ALLOW_FOUNDATION_PULL = booleanPreferencesKey("klondike_allow_foundation_pull")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val SFX_ENABLED = booleanPreferencesKey("sfx_enabled")
         val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
@@ -37,6 +38,7 @@ class ParlorPreferencesRepository(private val context: Context) : ParlorSettings
             klondikeDrawMode = runCatching {
                 KlondikeDrawMode.valueOf(prefs[Keys.KLONDIKE_DRAW_MODE] ?: KlondikeDrawMode.DRAW_ONE.name)
             }.getOrDefault(KlondikeDrawMode.DRAW_ONE),
+            klondikeAllowFoundationPull = prefs[Keys.KLONDIKE_ALLOW_FOUNDATION_PULL] ?: false,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             sfxEnabled = prefs[Keys.SFX_ENABLED] ?: true,
             musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
@@ -60,6 +62,10 @@ class ParlorPreferencesRepository(private val context: Context) : ParlorSettings
 
     override suspend fun setKlondikeDrawMode(mode: KlondikeDrawMode) {
         context.parlorDataStore.edit { it[Keys.KLONDIKE_DRAW_MODE] = mode.name }
+    }
+
+    override suspend fun setKlondikeAllowFoundationPull(enabled: Boolean) {
+        context.parlorDataStore.edit { it[Keys.KLONDIKE_ALLOW_FOUNDATION_PULL] = enabled }
     }
 
     override suspend fun setHapticsEnabled(enabled: Boolean) {

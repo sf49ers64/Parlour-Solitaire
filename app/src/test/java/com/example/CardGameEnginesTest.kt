@@ -312,4 +312,82 @@ class CardGameEnginesTest {
             }
         }
     }
+
+    @Test
+    fun klondikeBlocksFoundationPullByDefaultAndAllowsWhenEnabled() {
+        val defaultDeal = KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(7))
+        assertFalse(defaultDeal.allowFoundationPull)
+
+        val baseState = KlondikeState(
+            stock = emptyList(),
+            waste = emptyList(),
+            foundations = listOf(
+                listOf(PlayingCard(Suit.SPADES, Rank.ACE), PlayingCard(Suit.SPADES, Rank.TWO)),
+                emptyList(),
+                emptyList(),
+                emptyList()
+            ),
+            tableau = listOf(
+                listOf(TableauCard(PlayingCard(Suit.HEARTS, Rank.THREE), faceUp = true)),
+                emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
+            )
+        )
+
+        // Default (allowFoundationPull = false): tapping foundation does not select or move card
+        val blockedTap = KlondikeEngine.tapFoundation(baseState, 0)
+        assertNull(blockedTap.state.selected)
+        assertEquals(2, blockedTap.state.foundations[0].size)
+
+        // Opt-in (allowFoundationPull = true): foundation card can be pulled back onto tableau
+        val enabledState = baseState.copy(allowFoundationPull = true)
+        val selected = KlondikeEngine.tapFoundation(enabledState, 0).state
+        assertEquals(KlondikeSelection.Foundation(0), selected.selected)
+
+        val pulled = KlondikeEngine.tapTableauColumn(selected, 0)
+        assertTrue(pulled.moved)
+        assertEquals(1, pulled.state.foundations[0].size)
+        assertEquals(PlayingCard(Suit.SPADES, Rank.TWO), pulled.state.tableau[0].last().card)
+    }
+
+    @Test
+    fun klondikeHintsAndStuckRespectAllowFoundationPull() {
+        // Pulling 3♠ from Foundation onto 4♥ lets 2♥ move onto 3♠ and uncover the hidden 7♣.
+        val trappedUnlessPull = KlondikeState(
+            stock = emptyList(),
+            waste = emptyList(),
+            foundations = listOf(
+                listOf(
+                    PlayingCard(Suit.SPADES, Rank.ACE),
+                    PlayingCard(Suit.SPADES, Rank.TWO),
+                    PlayingCard(Suit.SPADES, Rank.THREE)
+                ),
+                emptyList(),
+                emptyList(),
+                emptyList()
+            ),
+            tableau = listOf(
+                listOf(TableauCard(PlayingCard(Suit.HEARTS, Rank.FOUR), faceUp = true)),
+                listOf(
+                    TableauCard(PlayingCard(Suit.CLUBS, Rank.SEVEN), faceUp = false),
+                    TableauCard(PlayingCard(Suit.HEARTS, Rank.TWO), faceUp = true)
+                ),
+                listOf(TableauCard(PlayingCard(Suit.CLUBS, Rank.KING), faceUp = true)),
+                listOf(TableauCard(PlayingCard(Suit.SPADES, Rank.KING), faceUp = true)),
+                listOf(TableauCard(PlayingCard(Suit.HEARTS, Rank.KING), faceUp = true)),
+                listOf(TableauCard(PlayingCard(Suit.DIAMONDS, Rank.KING), faceUp = true)),
+                listOf(TableauCard(PlayingCard(Suit.DIAMONDS, Rank.TEN), faceUp = true))
+            ),
+            allowFoundationPull = false
+        )
+
+        // When foundation pulls are disabled, computeHint declares the deal stuck
+        val (blockedHint, _) = KlondikeEngine.computeHint(trappedUnlessPull)
+        assertEquals(GameOutcome.STUCK, blockedHint.outcome)
+
+        // When foundation pulls are enabled, the hint suggests bringing 3♠ back down
+        val pullEnabled = trappedUnlessPull.copy(allowFoundationPull = true)
+        val (hinted, msg) = KlondikeEngine.computeHint(pullEnabled)
+        assertEquals(GameOutcome.ONGOING, hinted.outcome)
+        assertTrue("Expected foundation pull hint, got: $msg", msg.contains("3♠") && msg.contains("Foundation"))
+    }
 }

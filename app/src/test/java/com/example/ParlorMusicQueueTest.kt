@@ -3,11 +3,14 @@ package com.example
 import com.example.audio.GameplayShuffleBag
 import com.example.audio.MusicFadeCurves
 import com.example.audio.ParlorMusicTrack
+import com.example.audio.ParlorSfx
+import com.example.audio.ParlorSfxSynthesizer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class ParlorMusicQueueTest {
 
@@ -53,6 +56,22 @@ class ParlorMusicQueueTest {
             assertEquals(1f, outGain * outGain + inGain * inGain, 1e-4f)
             prevOut = outGain
             prevIn = inGain
+        }
+    }
+
+    @Test
+    fun `all synthesized card sound effects are finite bounded and audible`() {
+        for (sfx in ParlorSfx.entries) {
+            val samples = ParlorSfxSynthesizer.synthesizeFloat(sfx)
+            assertTrue("$sfx buffer empty", samples.size > 500)
+            var peak = 0f
+            for (v in samples) {
+                assertTrue("$sfx produced non-finite sample", v.isFinite())
+                val a = abs(v)
+                assertTrue("$sfx exceeded [-1, 1]", a <= 1.0f)
+                if (a > peak) peak = a
+            }
+            assertTrue("$sfx was silent (peak=$peak)", peak > 0.05f)
         }
     }
 }
