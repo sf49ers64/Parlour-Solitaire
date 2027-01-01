@@ -2,7 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.*
@@ -223,7 +225,12 @@ fun ActiveGameTableScreen(
         var topChromeHeight by remember(settings.showCompanionSupport) {
             mutableStateOf(if (settings.showCompanionSupport) 118.dp else 44.dp)
         }
-        var bottomRibbonHeight by remember { mutableStateOf(36.dp) }
+        // Keep the bottom status ribbon at a constant 2-line height so switching between 1-line and
+        // 2-line status notes never resizes or shifts the playing table.
+        val ribbonLineHeight = MaterialTheme.typography.labelLarge.lineHeight
+        val fixedRibbonHeight = with(density) {
+            (if (ribbonLineHeight.isSp) ribbonLineHeight.toDp() else 20.dp) * 2 + 14.dp
+        }
 
         Box(
             modifier = Modifier
@@ -241,7 +248,7 @@ fun ActiveGameTableScreen(
             ) {
                 val viewportHeight = maxHeight
                 // Outer vertical padding (16dp) + inter-section gaps (18dp) + bottom cushion (6dp)
-                val availableTableHeight = (viewportHeight - topChromeHeight - bottomRibbonHeight - 40.dp)
+                val availableTableHeight = (viewportHeight - topChromeHeight - fixedRibbonHeight - 40.dp)
                     .coerceAtLeast(340.dp)
 
                 Column(
@@ -295,139 +302,165 @@ fun ActiveGameTableScreen(
                         dealtSerial = uiState.dealSerial
                     }
 
-                    // Interactive Single-Player Card Tabletop — tailored per game to fill remaining height
-                    CompositionLocalProvider(LocalCardMotion provides cardMotion) {
-                    when (activeTable) {
-                        is ActiveTableState.Klondike -> KlondikeTableView(
-                            state = activeTable.data,
-                            fourColorDeck = settings.fourColorDeck,
-                            availableTableHeight = availableTableHeight,
-                            onTapStock = {
-                                triggerTapHaptic()
-                                viewModel.onKlondikeTapStock()
-                            },
-                            onTapWaste = {
-                                triggerTapHaptic()
-                                viewModel.onKlondikeTapWaste()
-                            },
-                            onTapFoundation = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onKlondikeTapFoundation(idx)
-                            },
-                            onTapTableau = { col, idx ->
-                                triggerTapHaptic()
-                                viewModel.onKlondikeTapTableau(col, idx)
+                    // Interactive Single-Player Card Tabletop with centered Outcome overlay
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 600.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CompositionLocalProvider(LocalCardMotion provides cardMotion) {
+                            when (activeTable) {
+                                is ActiveTableState.Klondike -> KlondikeTableView(
+                                    state = activeTable.data,
+                                    fourColorDeck = settings.fourColorDeck,
+                                    availableTableHeight = availableTableHeight,
+                                    onTapStock = {
+                                        triggerTapHaptic()
+                                        viewModel.onKlondikeTapStock()
+                                    },
+                                    onTapWaste = {
+                                        triggerTapHaptic()
+                                        viewModel.onKlondikeTapWaste()
+                                    },
+                                    onTapFoundation = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onKlondikeTapFoundation(idx)
+                                    },
+                                    onTapTableau = { col, idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onKlondikeTapTableau(col, idx)
+                                    }
+                                )
+                                is ActiveTableState.FreeCell -> FreeCellTableView(
+                                    state = activeTable.data,
+                                    fourColorDeck = settings.fourColorDeck,
+                                    availableTableHeight = availableTableHeight,
+                                    onTapFreeCell = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onFreeCellTapCell(idx)
+                                    },
+                                    onTapFoundation = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onFreeCellTapFoundation(idx)
+                                    },
+                                    onTapTableau = { col, idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onFreeCellTapTableau(col, idx)
+                                    }
+                                )
+                                is ActiveTableState.Pyramid -> PyramidTableView(
+                                    state = activeTable.data,
+                                    fourColorDeck = settings.fourColorDeck,
+                                    availableTableHeight = availableTableHeight,
+                                    onTapPyramidCard = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onPyramidTapCard(idx)
+                                    },
+                                    onTapStock = {
+                                        triggerTapHaptic()
+                                        viewModel.onPyramidTapStock()
+                                    },
+                                    onTapWaste = {
+                                        triggerTapHaptic()
+                                        viewModel.onPyramidTapWaste()
+                                    }
+                                )
+                                is ActiveTableState.TriPeaks -> TriPeaksTableView(
+                                    state = activeTable.data,
+                                    fourColorDeck = settings.fourColorDeck,
+                                    availableTableHeight = availableTableHeight,
+                                    onTapSlot = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onTriPeaksTapSlot(idx)
+                                    },
+                                    onTapStock = {
+                                        triggerTapHaptic()
+                                        viewModel.onTriPeaksTapStock()
+                                    }
+                                )
+                                is ActiveTableState.Yukon -> YukonTableView(
+                                    state = activeTable.data,
+                                    fourColorDeck = settings.fourColorDeck,
+                                    availableTableHeight = availableTableHeight,
+                                    onTapFoundation = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onYukonTapFoundation(idx)
+                                    },
+                                    onTapTableau = { col, idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onYukonTapTableau(col, idx)
+                                    }
+                                )
+                                is ActiveTableState.AcesUp -> AcesUpTableView(
+                                    state = activeTable.data,
+                                    fourColorDeck = settings.fourColorDeck,
+                                    availableTableHeight = availableTableHeight,
+                                    onTapPile = { idx ->
+                                        triggerTapHaptic()
+                                        viewModel.onAcesUpTapPile(idx)
+                                    },
+                                    onDealFour = {
+                                        triggerTapHaptic()
+                                        viewModel.onAcesUpDealFour()
+                                    }
+                                )
                             }
-                        )
-                        is ActiveTableState.FreeCell -> FreeCellTableView(
-                            state = activeTable.data,
-                            fourColorDeck = settings.fourColorDeck,
-                            availableTableHeight = availableTableHeight,
-                            onTapFreeCell = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onFreeCellTapCell(idx)
-                            },
-                            onTapFoundation = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onFreeCellTapFoundation(idx)
-                            },
-                            onTapTableau = { col, idx ->
-                                triggerTapHaptic()
-                                viewModel.onFreeCellTapTableau(col, idx)
+                        }
+
+                        // Victory / Out-of-Moves Outcome Banner overlaid directly over the table
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = activeTable.outcome != GameOutcome.ONGOING,
+                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                            modifier = Modifier.matchParentSize()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(ParlorEspresso.copy(alpha = 0.56f))
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                GameOutcomeCard(
+                                    outcome = activeTable.outcome,
+                                    score = activeTable.score,
+                                    moves = activeTable.moves,
+                                    companion = settings.selectedCompanionId,
+                                    canUndo = uiState.undoStack.isNotEmpty(),
+                                    onUndo = { viewModel.undoMove() },
+                                    onRematch = { viewModel.restartActiveGame() },
+                                    onExit = { viewModel.exitToParlor() }
+                                )
                             }
-                        )
-                        is ActiveTableState.Pyramid -> PyramidTableView(
-                            state = activeTable.data,
-                            fourColorDeck = settings.fourColorDeck,
-                            availableTableHeight = availableTableHeight,
-                            onTapPyramidCard = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onPyramidTapCard(idx)
-                            },
-                            onTapStock = {
-                                triggerTapHaptic()
-                                viewModel.onPyramidTapStock()
-                            },
-                            onTapWaste = {
-                                triggerTapHaptic()
-                                viewModel.onPyramidTapWaste()
-                            }
-                        )
-                        is ActiveTableState.TriPeaks -> TriPeaksTableView(
-                            state = activeTable.data,
-                            fourColorDeck = settings.fourColorDeck,
-                            availableTableHeight = availableTableHeight,
-                            onTapSlot = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onTriPeaksTapSlot(idx)
-                            },
-                            onTapStock = {
-                                triggerTapHaptic()
-                                viewModel.onTriPeaksTapStock()
-                            }
-                        )
-                        is ActiveTableState.Yukon -> YukonTableView(
-                            state = activeTable.data,
-                            fourColorDeck = settings.fourColorDeck,
-                            availableTableHeight = availableTableHeight,
-                            onTapFoundation = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onYukonTapFoundation(idx)
-                            },
-                            onTapTableau = { col, idx ->
-                                triggerTapHaptic()
-                                viewModel.onYukonTapTableau(col, idx)
-                            }
-                        )
-                        is ActiveTableState.AcesUp -> AcesUpTableView(
-                            state = activeTable.data,
-                            fourColorDeck = settings.fourColorDeck,
-                            availableTableHeight = availableTableHeight,
-                            onTapPile = { idx ->
-                                triggerTapHaptic()
-                                viewModel.onAcesUpTapPile(idx)
-                            },
-                            onDealFour = {
-                                triggerTapHaptic()
-                                viewModel.onAcesUpDealFour()
-                            }
-                        )
-                    }
+                        }
                     }
 
-                    // Status ribbon
+                    // Fixed-height status ribbon so 1-line vs 2-line messages never shift the table
                     Surface(
-                        modifier = Modifier.onSizeChanged { size ->
-                            val measured = with(density) { size.height.toDp() }
-                            if (measured > 0.dp) bottomRibbonHeight = measured
-                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 600.dp)
+                            .height(fixedRibbonHeight),
                         color = ParlorEspresso.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(1.dp, tableFinish.brassTrim.copy(alpha = 0.45f))
                     ) {
-                        Text(
-                            text = activeTable.statusNote,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = WarmIvory,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                        )
-                    }
-
-                    // Victory / Out-of-Moves Outcome Card
-                    AnimatedVisibility(
-                        visible = activeTable.outcome != GameOutcome.ONGOING,
-                        enter = fadeIn() + slideInVertically { it / 2 }
-                    ) {
-                        GameOutcomeCard(
-                            outcome = activeTable.outcome,
-                            score = activeTable.score,
-                            moves = activeTable.moves,
-                            companion = settings.selectedCompanionId,
-                            canUndo = uiState.undoStack.isNotEmpty(),
-                            onUndo = { viewModel.undoMove() },
-                            onRematch = { viewModel.restartActiveGame() },
-                            onExit = { viewModel.exitToParlor() }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = activeTable.statusNote,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = WarmIvory,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(4.dp))
@@ -558,21 +591,20 @@ private fun CompanionSupportPlaque(
                 )
             }
 
-            if (canAskHint) {
-                Surface(
-                    color = BrassGold.copy(alpha = 0.22f),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.65f))
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lightbulb,
-                        contentDescription = stringResource(Res.string.cd_hint_button),
-                        tint = BrassGoldBright,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(18.dp)
-                    )
-                }
+            Surface(
+                modifier = Modifier.alpha(if (canAskHint) 1f else 0.35f),
+                color = BrassGold.copy(alpha = 0.22f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.65f))
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lightbulb,
+                    contentDescription = if (canAskHint) stringResource(Res.string.cd_hint_button) else null,
+                    tint = BrassGoldBright,
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .size(18.dp)
+                )
             }
         }
     }
@@ -678,18 +710,19 @@ private fun GameOutcomeCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 600.dp)
+            .widthIn(max = 520.dp)
             .testTag("match_outcome_card"),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = ParlorMahogany),
+        colors = CardDefaults.cardColors(containerColor = ParlorMahogany.copy(alpha = 0.97f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
         border = BorderStroke(2.dp, if (isWin) BrassGoldBright else BrassGold)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -702,7 +735,12 @@ private fun GameOutcomeCard(
                 )
                 Text(headline, style = MaterialTheme.typography.headlineSmall, color = WarmIvory)
             }
-            Text(sub, style = MaterialTheme.typography.bodyMedium, color = WarmSand)
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.bodyMedium,
+                color = WarmSand,
+                textAlign = TextAlign.Center
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)

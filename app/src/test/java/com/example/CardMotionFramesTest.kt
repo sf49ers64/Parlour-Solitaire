@@ -274,6 +274,93 @@ class CardMotionFramesTest {
         rule.mainClock.advanceTimeBy(300)
         capture("thumbnails")
     }
+
+    @Test
+    fun activeGameTableStableHeightAndOutcomeOverlay() {
+        val dummyStore = object : com.example.data.ParlorSettingsStore {
+            override val settingsFlow = kotlinx.coroutines.flow.MutableStateFlow(com.example.data.ParlorSettings())
+            override suspend fun setDarkParlorMode(enabled: Boolean) {}
+            override suspend fun setTableFinish(finishId: String) {}
+            override suspend fun setSelectedCompanion(companion: com.example.model.CompanionId) {}
+            override suspend fun setKlondikeDrawMode(mode: KlondikeDrawMode) {}
+            override suspend fun setKlondikeAllowFoundationPull(enabled: Boolean) {}
+            override suspend fun setHapticsEnabled(enabled: Boolean) {}
+            override suspend fun setSfxEnabled(enabled: Boolean) {}
+            override suspend fun setMusicEnabled(enabled: Boolean) {}
+            override suspend fun setMusicVolume(volume: Float) {}
+            override suspend fun setFourColorDeck(enabled: Boolean) {}
+            override suspend fun setShowCompanionSupport(enabled: Boolean) {}
+        }
+        val dummyAudio = object : com.example.audio.ParlorAudioEngine {
+            override val nowPlayingTrack = kotlinx.coroutines.flow.MutableStateFlow(com.example.audio.ParlorMusicTrack.GRAND_OVERTURE)
+            override fun updateSettings(sfxEnabled: Boolean, musicEnabled: Boolean, volume: Float) {}
+            override fun setScene(scene: com.example.audio.ParlorMusicScene, pickFreshGameplayTrack: Boolean) {}
+            override fun skipToNextGameplayTrack() {}
+            override fun onForegroundChanged(inForeground: Boolean) {}
+            override fun playSfx(sfx: com.example.audio.ParlorSfx) {}
+            override fun release() {}
+        }
+        val vm = com.example.viewmodel.ParlorViewModel(dummyStore, dummyAudio)
+
+        val baseState = KlondikeEngine.initialState(KlondikeDrawMode.DRAW_ONE, Random(11)).copy(
+            moves = 6,
+            score = 10,
+            statusNote = "Placed 7♣ on Column 4."
+        )
+        var table by mutableStateOf<com.example.viewmodel.ActiveTableState>(
+            com.example.viewmodel.ActiveTableState.Klondike(baseState)
+        )
+
+        rule.setContent {
+            ParlorClassicsTheme {
+                com.example.ui.screens.ActiveGameTableScreen(
+                    uiState = com.example.viewmodel.ParlorUiState(activeTable = table),
+                    activeTable = table,
+                    viewModel = vm
+                )
+            }
+        }
+        rule.waitForIdle()
+        val stockBoundsShort = rule.onNode(androidx.compose.ui.test.hasTestTag("klondike_stock")).fetchSemanticsNode().boundsInRoot
+        val colBoundsShort = rule.onNode(androidx.compose.ui.test.hasTestTag("klondike_col_0")).fetchSemanticsNode().boundsInRoot
+        capture("stable_1line")
+
+        // Switch to a 2-line status note and verify the playing table does not shift at all
+        table = com.example.viewmodel.ActiveTableState.Klondike(
+            baseState.copy(statusNote = "Selected 7♣. Tap destination or tap again to auto-move.")
+        )
+        rule.waitForIdle()
+        val stockBoundsLong = rule.onNode(androidx.compose.ui.test.hasTestTag("klondike_stock")).fetchSemanticsNode().boundsInRoot
+        val colBoundsLong = rule.onNode(androidx.compose.ui.test.hasTestTag("klondike_col_0")).fetchSemanticsNode().boundsInRoot
+        capture("stable_2line")
+
+        org.junit.Assert.assertEquals(stockBoundsShort.top, stockBoundsLong.top, 0.5f)
+        org.junit.Assert.assertEquals(colBoundsShort.bottom, colBoundsLong.bottom, 0.5f)
+
+        // Win the deal and verify the Table Cleared banner overlays the table inside the visible viewport
+        val fullFoundations = com.example.engine.Suit.entries.map { suit ->
+            com.example.engine.Rank.entries.map { rank -> com.example.engine.PlayingCard(suit, rank) }
+        }
+        table = com.example.viewmodel.ActiveTableState.Klondike(
+            baseState.copy(
+                stock = emptyList(),
+                waste = emptyList(),
+                foundations = fullFoundations,
+                tableau = List(7) { emptyList() },
+                moves = 122,
+                score = 700,
+                outcome = com.example.model.GameOutcome.WON,
+                statusNote = "All 52 cards home in the Foundations!"
+            )
+        )
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        val outcomeBounds = rule.onNode(androidx.compose.ui.test.hasTestTag("match_outcome_card")).fetchSemanticsNode().boundsInRoot
+        val rootHeight = rule.activity.window.decorView.height.toFloat()
+        org.junit.Assert.assertTrue("Outcome card top should be on screen", outcomeBounds.top > 0f)
+        org.junit.Assert.assertTrue("Outcome card bottom ($outcomeBounds) should fit without scrolling (rootHeight=$rootHeight)", outcomeBounds.bottom < rootHeight)
+        capture("table_cleared_overlay")
+    }
 }
 
 private fun Modifier.androidx_size(): Modifier = this.then(Modifier.width(178.dp))
